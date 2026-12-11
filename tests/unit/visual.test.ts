@@ -97,3 +97,30 @@ describe('publishing a chart', () => {
     expect(v.rows).toEqual([['2026-01-01', 'East', 5]])
   })
 })
+
+describe('the shared sample of a published Simple Viz file', () => {
+  it('is what toVisual writes (Simple Budget reads the same file in its tests)', () => {
+    const { updatedAt, ...v } = toVisual(
+      { name: 'Revenue by month', type: 'bar', options: { stack: 'stacked' } },
+      [
+        { name: 'Month', kind: 'dim', type: 'DATE', grain: 'month' },
+        { name: 'Region', kind: 'dim', type: 'VARCHAR' },
+        { name: 'Placed', kind: 'dim', type: 'TIMESTAMP' },
+        { name: 'Placed (local)', kind: 'dim', type: 'TIMESTAMP WITH TIME ZONE' },
+        { name: 'Open', kind: 'dim', type: 'BOOLEAN' },
+        { name: 'Sum of Revenue', kind: 'measure', type: 'DOUBLE', format: '$#,##0.00' },
+        { name: 'Share', kind: 'measure', type: 'DOUBLE', format: '0.0%' },
+        { name: 'Orders', kind: 'measure', type: 'BIGINT' }
+      ],
+      [
+        ['2026-10-01', 'East', '2026-10-03 09:30:00.123456', '2026-10-03 09:30:00+05', true, 1250.5, 0.25, '12'],
+        ['2026-11-01', 'West', '2026-11-04 17:05:09', '2026-11-04 17:05:09.5-0330', false, 980, 0.125, 7],
+        ['2026-11-01', null, null, null, null, null, null, 0]
+      ],
+      '0.3.0'
+    )
+    const { updatedAt: _, ...want } = JSON.parse(read('ok-viz-published.svisual'))
+    expect(v).toEqual(want)
+    expect(Date.parse(updatedAt!)).not.toBeNaN()
+  })
+})

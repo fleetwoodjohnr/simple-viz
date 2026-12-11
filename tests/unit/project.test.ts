@@ -17,6 +17,11 @@ describe('.sviz project files', () => {
     expect(() => unpackProject(strToU8('plain text'))).toThrow(/not a valid package/)
     expect(() => migrate({ schemaVersion: PROJECT_SCHEMA_VERSION + 1 })).toThrow(/newer version/)
   })
+  it('keeps where a chart is published for Simple Budget', () => {
+    const p = newProject('P')
+    p.charts.push({ id: 'c1', name: 'C', dataset: 'd', type: 'bar', enc: { x: [], y: [], detail: [], tooltip: [] }, filters: [], options: {}, publish: { path: '/home/u/Spending.svisual' }, updatedAt: 1 })
+    expect(unpackProject(packProject(p)).project.charts[0].publish).toEqual({ path: '/home/u/Spending.svisual' })
+  })
   it('fills defaults for missing fields', () => {
     const p = migrate({ schemaVersion: 1, id: 'x', sources: [{ id: 's', kind: 'file', tables: [] }] })
     expect(p.sources[0].refresh).toEqual(DEFAULT_REFRESH)

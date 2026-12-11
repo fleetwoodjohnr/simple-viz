@@ -1,0 +1,89 @@
+{
+ "format": "simple-visual",
+ "version": 1,
+ "title": "Revenue by month",
+ "chart": "stacked-bar",
+ "source": {
+  "app": "Simple Viz",
+  "appVersion": "0.3.0"
+ },
+ "updatedAt": "2026-12-11T18:00:00.000Z",
+ "columns": [
+  {
+   "name": "Month",
+   "role": "dimension",
+   "type": "date",
+   "grain": "month"
+  },
+  {
+   "name": "Region",
+   "role": "dimension",
+   "type": "text"
+  },
+  {
+   "name": "Placed",
+   "role": "dimension",
+   "type": "datetime"
+  },
+  {
+   "name": "Placed (local)",
+   "role": "dimension",
+   "type": "datetime"
+  },
+  {
+   "name": "Open",
+   "role": "dimension",
+   "type": "boolean"
+  },
+  {
+   "name": "Sum of Revenue",
+   "role": "measure",
+   "type": "number",
+   "format": "currency",
+   "currency": "USD"
+  },
+  {
+   "name": "Share",
+   "role": "measure",
+   "type": "number",
+   "format": "percent"
+  },
+  {
+   "name": "Orders",
+   "role": "measure",
+   "type": "number"
+  }
+ ],
+ "rows": [
+  [
+   "2026-10-01",
+   "East",
+   "2026-10-03T09:30:00.123456Z",
+   "2026-10-03T09:30:00+05:00",
+   true,
+   1250.5,
+   0.25,
+   12
+  ],
+  [
+   "2026-11-01",
+   "West",
+   "2026-11-04T17:05:09Z",
+   "2026-11-04T17:05:09.5-03:30",
+   false,
+   980,
+   0.125,
+   7
+  ],
+  [
+   "2026-11-01",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   0
+  ]
+ ]
+}
