@@ -19,6 +19,7 @@ const api: SimpleVizApi = {
   openDialog: (filter, multi) => ipcRenderer.invoke('files:open-dialog', filter, multi),
   pickFiles: (filter, multi) => ipcRenderer.invoke('files:pick', filter, multi),
   readFile: (p) => ipcRenderer.invoke('files:read', p),
+  sendToVault: (p) => ipcRenderer.invoke('vault:send', p),
   saveDialog: (name, exts) => ipcRenderer.invoke('files:save-dialog', name, exts),
   writeFile: (p, data) => ipcRenderer.invoke('files:write', p, data),
   openExample: () => ipcRenderer.invoke('examples:open'),

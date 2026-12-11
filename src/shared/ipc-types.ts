@@ -94,6 +94,8 @@ export interface SimpleVizApi {
   /** Like openDialog, but only grants and returns paths (for data files, which the engine reads itself). */
   pickFiles(filter: { name: string; extensions: string[] }, multi?: boolean): Promise<string[]>
   readFile(path: string): Promise<OpenedFile>
+  /** Hands a file this window opened or saved to Simple Vault, if it is installed. */
+  sendToVault(path: string): Promise<{ ok: true } | { ok: false; error: string }>
   saveDialog(defaultName: string, extensions: string[]): Promise<string | null>
   writeFile(path: string, data: Uint8Array): Promise<{ mtime: number }>
   /** Writes a fresh copy of the example project into the user's data folder; returns the project file's path. */

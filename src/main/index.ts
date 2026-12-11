@@ -11,6 +11,7 @@ import * as creds from './credentials'
 import { EngineHost } from './engine-host'
 import { watchFiles } from './watch'
 import { checkForUpdates, installIfRequested, scheduleUpdateCheck } from './updater'
+import { sendToVault } from './vault'
 import { fetchTile, clearTiles } from './tiles'
 import { validTileTemplate } from '../core/charts/geo'
 import icon from '../../resources/icon.png?asset'
@@ -327,6 +328,7 @@ function buildMenu() {
         { label: 'Save', click: send('file.save') },
         { label: 'Save As…', click: send('file.saveAs') },
         { label: 'Save a Portable Copy (with Data)…', click: send('file.savePortable') },
+        { label: 'Save a Copy to Simple Vault', click: send('file.vault') },
         { type: 'separator' },
         { label: 'Add Data…', click: send('data.add') },
         { label: 'Refresh All', click: send('data.refresh') },
@@ -398,6 +400,8 @@ function registerIpc() {
   })
 
   handle('files:read', async (_e, p: unknown) => readOpened(assertGranted(p)))
+  // Only a file this window has opened or saved.
+  handle('vault:send', (_e, p: unknown) => sendToVault(assertGranted(p)))
   handle('files:exists', async (_e, p: unknown) => isAbs(p) && existsSync(p))
 
   handle('files:save-dialog', async (_e, defaultName: unknown, extensions: unknown) => {

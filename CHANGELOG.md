@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Save a copy to Simple Vault** (title bar, command palette; File menu on macOS): saves the project, then hands it to Simple Vault,
+  which adds it to a vault (unlocking it first if it is locked). The file on disk stays where it is.
+
 ## 0.2.0 — 2026-11-11
 
 - **Forecasting.** Damped and multiplicative trends in exponential smoothing; seasonal ARIMA in Analytics, with the orders chosen

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Cloud, Command, Loader2, Minus, Moon, Redo2, Save, Search, Settings, Square, Sun, Undo2, X } from 'lucide-react'
+import { AlertTriangle, Check, Cloud, Command, Loader2, Minus, Moon, Redo2, Save, Search, Settings, Square, Sun, Undo2, Vault, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, set } from '../state/store'
 import { canRedo, canUndo } from '../state/project'
@@ -84,6 +84,9 @@ export function TitleBar() {
         <div className="no-drag flex items-center gap-0.5">
           <IconBtn label="Save" shortcut={shortcutFor('file.save')} onClick={() => runCommand('file.save')}>
             <Save className="size-4" />
+          </IconBtn>
+          <IconBtn label="Save a copy to Simple Vault" onClick={() => runCommand('file.vault')}>
+            <Vault className="size-4" />
           </IconBtn>
           <IconBtn label="Undo" shortcut={shortcutFor('edit.undo')} disabled={!canUndo()} onClick={() => runCommand('edit.undo')}>
             <Undo2 className="size-4" />

@@ -6,5 +6,5 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"]
   },
-  "include": ["src/renderer/**/*", "src/core/**/*", "src/shared/**/*", "src/engine/**/*", "src/main/store.ts", "src/main/updater.ts", "tests/**/*", "scripts/**/*.ts", "vitest.config.mts", "vitest.integration.config.mts", "playwright.config.mts"]
+  "include": ["src/renderer/**/*", "src/core/**/*", "src/shared/**/*", "src/engine/**/*", "src/main/store.ts", "src/main/updater.ts", "src/main/vault.ts", "tests/**/*", "scripts/**/*.ts", "vitest.config.mts", "vitest.integration.config.mts", "playwright.config.mts"]
 }
