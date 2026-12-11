@@ -1,0 +1,63 @@
+{
+ "format": "simple-visual",
+ "version": 1,
+ "title": "Spending by month",
+ "chart": "stacked-bar",
+ "source": {
+  "app": "Simple Budget",
+  "appVersion": "0.2.0"
+ },
+ "updatedAt": "2026-12-11T16:40:00Z",
+ "columns": [
+  {
+   "name": "Month",
+   "role": "dimension",
+   "type": "date",
+   "grain": "month"
+  },
+  {
+   "name": "Category",
+   "role": "dimension",
+   "type": "text"
+  },
+  {
+   "name": "Spending",
+   "role": "measure",
+   "type": "number",
+   "format": "currency",
+   "currency": "USD"
+  },
+  {
+   "name": "Share",
+   "role": "measure",
+   "type": "number",
+   "format": "percent"
+  }
+ ],
+ "rows": [
+  [
+   "2026-10-01",
+   "Groceries",
+   412.35,
+   0.42
+  ],
+  [
+   "2026-10-01",
+   "Dining out",
+   187.5,
+   0.19
+  ],
+  [
+   "2026-11-01",
+   "Groceries",
+   398.1,
+   0.4
+  ],
+  [
+   "2026-11-01",
+   null,
+   null,
+   null
+  ]
+ ]
+}

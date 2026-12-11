@@ -100,3 +100,15 @@ it('reads a password-protected workbook with its password; without it, asks for 
     await e.close()
   }
 })
+
+it('reads a Simple Visual file from Simple Budget with its column types, and refuses a damaged one', async () => {
+  const sv = (n: string) => path.join(root, 'tests', 'fixtures', 'svisual', n)
+  const { engine } = await bootEngine([fileSource('v', sv('ok-budget.svisual'), 'visual', [{ alias: 'spending' }]), fileSource('w', sv('bad-cell-type.svisual'), 'visual', [{ alias: 'broken' }])])
+  expect(engine.statuses().map((s) => s.state)).toEqual(['ok', 'error'])
+  expect(engine.statuses()[1].error).toMatch(/doesn’t match its type/)
+  const types = Object.fromEntries((await rows(engine, 'SELECT column_name, column_type FROM (DESCRIBE spending)')).map((r) => [r.column_name, r.column_type]))
+  expect(types).toEqual({ Month: 'DATE', Category: 'VARCHAR', Spending: 'DOUBLE', Share: 'DOUBLE' })
+  const out = await rows(engine, 'SELECT "Month"::VARCHAR AS m, sum("Spending") AS s FROM spending GROUP BY 1 ORDER BY 1')
+  expect(out).toEqual([{ m: '2026-10-01', s: 599.85 }, { m: '2026-11-01', s: 398.1 }])
+  await engine.close()
+})

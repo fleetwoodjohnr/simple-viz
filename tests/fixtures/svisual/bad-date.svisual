@@ -1,0 +1,24 @@
+{
+ "format": "simple-visual",
+ "version": 1,
+ "title": "t",
+ "chart": "bar",
+ "columns": [
+  {
+   "name": "a",
+   "role": "dimension",
+   "type": "date"
+  },
+  {
+   "name": "b",
+   "role": "measure",
+   "type": "number"
+  }
+ ],
+ "rows": [
+  [
+   "12/11/2026",
+   1
+  ]
+ ]
+}

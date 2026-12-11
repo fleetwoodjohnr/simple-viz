@@ -1,0 +1,24 @@
+{
+ "format": "simple-visual",
+ "version": 1,
+ "title": "t",
+ "chart": "bar",
+ "columns": [
+  {
+   "name": "Amount",
+   "role": "dimension",
+   "type": "text"
+  },
+  {
+   "name": "amount",
+   "role": "measure",
+   "type": "number"
+  }
+ ],
+ "rows": [
+  [
+   "x",
+   1
+  ]
+ ]
+}

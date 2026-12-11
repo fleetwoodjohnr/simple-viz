@@ -292,7 +292,7 @@ export function ConnectDialog({ kind = 'postgres' }: { kind?: ServerKind }) {
 const PLACEHOLDER = { http: 'https://example.com/data/sales.csv', s3: 's3://my-bucket/folder/sales.parquet', azure: 'az://container/folder/sales.csv', gsheets: 'https://docs.google.com/spreadsheets/d/…' }
 const SCHEME = { http: /^https?:\/\//i, s3: /^(s3|s3a|s3n|r2|gcs|gs):\/\//i, azure: /^(az|azure|abfss):\/\//i, gsheets: /^https:\/\/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]{20,}/ }
 const STARTS = { http: 'https://', s3: 's3://', azure: 'az://', gsheets: 'https://docs.google.com/spreadsheets/d/ (copy it from the browser)' }
-const FORMAT_LABELS: Record<FileFormat, string> = { csv: 'CSV', tsv: 'TSV', json: 'JSON', jsonl: 'JSON Lines', parquet: 'Parquet', arrow: 'Arrow / Feather', xlsx: 'Excel', xls: 'Excel 97–2003 (.xls)', xlsb: 'Excel binary (.xlsb)', ods: 'OpenDocument', xml2003: 'Excel XML 2003' }
+const FORMAT_LABELS: Record<FileFormat, string> = { csv: 'CSV', tsv: 'TSV', json: 'JSON', jsonl: 'JSON Lines', parquet: 'Parquet', arrow: 'Arrow / Feather', xlsx: 'Excel', xls: 'Excel 97–2003 (.xls)', xlsb: 'Excel binary (.xlsb)', ods: 'OpenDocument', xml2003: 'Excel XML 2003', visual: 'Simple Visual (Simple Budget chart)' }
 
 /** A file on the web, in S3 (or S3-compatible storage) or in Azure Blob storage. Secrets go to the keychain. */
 export function RemoteDialog({ initial = 'http' }: { initial?: RemoteOptions['provider'] }) {

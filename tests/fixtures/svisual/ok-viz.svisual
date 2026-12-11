@@ -1,0 +1,59 @@
+{
+ "format": "simple-visual",
+ "version": 1,
+ "title": "Sales by region",
+ "chart": "bar",
+ "source": {
+  "app": "Simple Viz",
+  "appVersion": "0.3.0"
+ },
+ "updatedAt": "2026-12-11T16:41:00.123Z",
+ "futureField": {
+  "ignored": true
+ },
+ "columns": [
+  {
+   "name": "Region",
+   "role": "dimension",
+   "type": "text"
+  },
+  {
+   "name": "Open",
+   "role": "dimension",
+   "type": "boolean"
+  },
+  {
+   "name": "Last order",
+   "role": "dimension",
+   "type": "datetime"
+  },
+  {
+   "name": "Sales",
+   "role": "measure",
+   "type": "number"
+  },
+  {
+   "name": "Orders",
+   "role": "measure",
+   "type": "number",
+   "format": "number",
+   "unknown": 1
+  }
+ ],
+ "rows": [
+  [
+   "East",
+   true,
+   "2026-12-01T09:30:00Z",
+   125000.5,
+   310
+  ],
+  [
+   "West",
+   false,
+   null,
+   98000,
+   -2500.0
+  ]
+ ]
+}

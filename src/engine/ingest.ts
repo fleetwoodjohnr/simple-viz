@@ -20,6 +20,7 @@ import { listTables } from '../core/sheets/rows'
 import { readWorkbook, tableRows, type SheetFormat } from '../core/sheets/rows'
 import type { Workbook } from '../core/sheets/model/workbook'
 import { ident, lit } from './sql'
+import { parseVisual, visualTable, VISUAL_MAX_BYTES } from '../shared/visual'
 
 export interface Stat {
   size: number
@@ -71,6 +72,12 @@ export async function extractSelect(conn: DuckDBConnection, s: ResolvedSource, r
       case 'xlsb':
       case 'ods':
         return stageSheet(conn, s, ref, memo)
+      case 'visual': {
+        // A chart's rows from Simple Budget: a local file only, checked against the format before anything is staged.
+        if (isRemotePath(s.path)) throw new Error('Simple Visual files are read from this computer only.')
+        if ((await fs.stat(s.path!)).size > VISUAL_MAX_BYTES) throw new Error('The chart file is larger than 5 MB.')
+        return stageColumns(conn, visualTable(parseVisual(new TextDecoder().decode(await readLocal(s.path!)))))
+      }
     }
     throw new Error(`Unsupported file format: ${s.format}`)
   }

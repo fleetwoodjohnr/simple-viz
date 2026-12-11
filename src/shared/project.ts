@@ -7,7 +7,7 @@ import type { FeatureCollection } from '../core/charts/geo'
 
 export const PROJECT_SCHEMA_VERSION = 1
 
-export type FileFormat = 'csv' | 'tsv' | 'json' | 'jsonl' | 'parquet' | 'arrow' | 'xlsx' | 'xls' | 'xlsb' | 'ods' | 'xml2003'
+export type FileFormat = 'csv' | 'tsv' | 'json' | 'jsonl' | 'parquet' | 'arrow' | 'xlsx' | 'xls' | 'xlsb' | 'ods' | 'xml2003' | 'visual'
 export type DbKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'redshift' | 'clickhouse' | 'trino' | 'bigquery' | 'snowflake' | 'databricks' | 'athena' | 'odbc' | 'hana' | 'teradata' | 'sqlite' | 'duckdb'
 /** Database servers (host, port, user, password), as opposed to database files. */
 export type ServerKind = 'postgres' | 'mysql' | 'sqlserver' | 'oracle' | 'redshift' | 'clickhouse' | 'trino' | 'bigquery' | 'snowflake' | 'databricks' | 'athena' | 'odbc' | 'hana' | 'teradata'
@@ -261,7 +261,9 @@ export const FILE_FORMATS: Record<string, FileFormat> = {
   xls: 'xls',
   xlsb: 'xlsb',
   ods: 'ods',
-  xml: 'xml2003'
+  xml: 'xml2003',
+  // A chart's rows from Simple Budget (docs/SIMPLE_VISUAL_FORMAT.md).
+  svisual: 'visual'
 }
 
 /** Extensions the app opens as data sources, plus its own project files. */
