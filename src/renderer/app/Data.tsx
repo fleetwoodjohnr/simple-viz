@@ -68,6 +68,9 @@ export function DataView() {
                 <MenuItem icon={<FileSpreadsheet />} onSelect={() => void pickDataFiles()} data-testid="add-file">
                   File (Excel, CSV, Parquet…)
                 </MenuItem>
+                <MenuItem icon={<FileSpreadsheet />} onSelect={() => runCommand('data.addVisual')} data-testid="add-visual">
+                  Chart from Simple Budget (.svisual)
+                </MenuItem>
                 <MenuItem icon={<Globe2 />} onSelect={() => runCommand('data.remote')} data-testid="add-remote">
                   File on the web or in cloud storage (S3, Azure)
                 </MenuItem>

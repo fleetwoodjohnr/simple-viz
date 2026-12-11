@@ -21,6 +21,11 @@ before it reads any file, server or address it hasn't been allowed to read befor
 | Arrow IPC / Feather v2 | .arrow .feather .ipc .arrows | Apache Arrow's JS library; LZ4 and ZSTD compression | unit `arrow` (pyarrow files), integration `formats`, e2e `arrow` |
 | SQLite | .sqlite .sqlite3 .db | DuckDB's sqlite extension, read-only | integration `dbfiles` |
 | DuckDB | .duckdb | Attached read-only during a refresh only (the file isn't kept locked) | integration `dbfiles` |
+| Simple Visual | .svisual | A chart's rows published by Simple Budget ([SIMPLE_VISUAL_FORMAT.md](SIMPLE_VISUAL_FORMAT.md)): one table, typed as the file says. Local files only, 5 MB at most, checked before anything is loaded. **Add → Chart from Simple Budget** also makes a chart drawn the way the file says. | unit `visual` (the sample files Simple Budget checks too), integration `formats`, e2e `visual` |
+
+A chart can also go the other way: **Export → Publish for Simple Budget** writes its rows to a `.svisual` file that
+Simple Budget shows on a dashboard, and writes it again after each refresh that changes the data and each edit of the
+chart (see [SECURITY.md](SECURITY.md#files)).
 
 Local files are watched: when a workbook is saved, the project refreshes (spreadsheet apps save by replacing the file;
 the folder is watched). Large files are fine — extracts live in a local DuckDB cache, and charts query aggregates.

@@ -13,6 +13,7 @@ import * as P from '../../state/project'
 import * as E from '../../state/engine'
 import { Btn, IconBtn, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, MenuLabel, SubMenu, MenuCheck, Segmented, Switch, Tip, cx, inputCls } from '../../ui'
 import { ChartView, compileChart, exportChart, modelColumns } from './ChartView'
+import { togglePublish } from './publish'
 import { FilterDialog } from './FilterDialog'
 import { askText } from '../Dialogs'
 import { CalcDialog } from './CalcDialog'
@@ -280,6 +281,10 @@ function Builder({ chart }: { chart: Chart }) {
               </MenuItem>
               <MenuItem icon={<Table2 />} onSelect={() => void exportData(chart)}>
                 Chart data (CSV)
+              </MenuItem>
+              <MenuSep />
+              <MenuItem icon={<Icons.Share2 />} onSelect={() => void togglePublish(chart)} data-testid="publish-budget">
+                {chart.publish ? 'Stop publishing for Simple Budget' : 'Publish for Simple Budget…'}
               </MenuItem>
             </MenuContent>
           </Menu>

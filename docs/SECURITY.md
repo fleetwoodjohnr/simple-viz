@@ -64,6 +64,14 @@ other macros are never run: `.xls` and `.xlsb` files are read by parsers that ne
 handed to another program for conversion. Encrypted workbooks are refused. Workbooks over 512 MB, XML files over
 100 MB and custom map files over 25 MB are refused.
 
+Simple Visual files (`.svisual`, charts shared with Simple Budget) are read only from this computer, refused over
+5 MB, and checked field by field against [the format](SIMPLE_VISUAL_FORMAT.md) before anything reaches the engine:
+names and values are text, never markup or formulas. A chart published for Simple Budget is written only to a file
+the user picked in a save dialog on this computer (remembered as `write-visual:<path>` in `trusted-sources.json`, which
+a project can't add to): a project names its `publish.path`, but the main process refuses to write anywhere not picked
+here, and checks the file's contents against the format again before writing it whole (temporary file, then rename),
+readable by its owner only. The file isn't encrypted: it holds the chart's numbers in plain text.
+
 Arrow/Feather files are decoded in JavaScript (Apache Arrow, a bounded LZ4 decoder, ZSTD from Node). Custom GeoJSON is
 checked (areas only, a text property to name them) and stored in the project.
 

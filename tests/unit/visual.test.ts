@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileChart, parseVisual, visualTable, vizChart, vizEncodings } from '../../src/shared/visual'
+import { fileChart, parseVisual, toVisual, visualTable, vizChart, vizEncodings } from '../../src/shared/visual'
 
 const dir = path.resolve('tests/fixtures/svisual')
 const read = (n: string) => readFileSync(path.join(dir, n), 'utf8')
@@ -52,5 +52,48 @@ describe('Simple Visual files', () => {
     const v = parseVisual(read('ok-budget.svisual'))
     expect(vizEncodings(v, 'bar')).toEqual({ x: [{ field: 'Month', grain: 'month' }], y: [{ field: 'Spending', agg: 'sum' }, { field: 'Share', agg: 'sum' }], color: { field: 'Category' }, detail: [], tooltip: [] })
     expect(vizEncodings(v, 'table').x.map((f) => f.field)).toEqual(['Month', 'Category', 'Spending', 'Share'])
+  })
+})
+
+describe('publishing a chart', () => {
+  it('writes a file both apps accept: types, grains, formats, engine values and unique names', () => {
+    const v = toVisual(
+      { name: 'Sales\u0007 by month', type: 'bar', options: { stack: 'stacked' } },
+      [
+        { name: 'Order date', kind: 'dim', type: 'DATE', grain: 'month' },
+        { name: 'Region', kind: 'dim', type: 'VARCHAR' },
+        { name: 'Placed', kind: 'dim', type: 'TIMESTAMP' },
+        { name: 'Open', kind: 'dim', type: 'BOOLEAN' },
+        { name: 'SUM(Revenue)', kind: 'measure', type: 'DOUBLE', format: '$#,##0' },
+        { name: 'sum(revenue)', kind: 'measure', type: 'DOUBLE', format: '0.0%' },
+        { name: 'Orders', kind: 'measure', type: 'BIGINT' }
+      ],
+      [
+        ['2026-10-01', 'East', '2026-10-03 09:30:00.123456', true, 1250.5, 0.25, '12'],
+        ['2026-11-01 00:00:00', null, 'not a time', 'x', Number.NaN, null, 3]
+      ],
+      '0.3.0'
+    )
+    expect(v.chart).toBe('stacked-bar')
+    expect(v.title).toBe('Sales  by month')
+    expect(v.columns.map((c) => [c.name, c.type, c.grain ?? c.format ?? ''])).toEqual([
+      ['Order date', 'date', 'month'],
+      ['Region', 'text', ''],
+      ['Placed', 'datetime', ''],
+      ['Open', 'boolean', ''],
+      ['SUM(Revenue)', 'number', 'currency'],
+      ['sum(revenue) (2)', 'number', 'percent'],
+      ['Orders', 'number', '']
+    ])
+    expect(v.rows).toEqual([
+      ['2026-10-01', 'East', '2026-10-03T09:30:00.123456Z', true, 1250.5, 0.25, 12],
+      ['2026-11-01', null, null, null, null, null, 3]
+    ])
+    expect(parseVisual(JSON.stringify(v))).toEqual(v)
+  })
+  it('puts dimensions first, as the format draws them', () => {
+    const v = toVisual({ name: 'c', type: 'bar', options: {} }, [{ name: 'Month', kind: 'dim', type: 'DATE' }, { name: 'Sales', kind: 'measure', type: 'DOUBLE' }, { name: 'Region', kind: 'dim', type: 'VARCHAR' }], [['2026-01-01', 5, 'East']], '0.3.0')
+    expect(v.columns.map((c) => c.name)).toEqual(['Month', 'Region', 'Sales'])
+    expect(v.rows).toEqual([['2026-01-01', 'East', 5]])
   })
 })

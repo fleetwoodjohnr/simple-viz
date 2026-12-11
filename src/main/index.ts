@@ -12,6 +12,7 @@ import { EngineHost } from './engine-host'
 import { watchFiles } from './watch'
 import { checkForUpdates, installIfRequested, scheduleUpdateCheck } from './updater'
 import { sendToVault } from './vault'
+import { parseVisual } from '../shared/visual'
 import { fetchTile, clearTiles } from './tiles'
 import { validTileTemplate } from '../core/charts/geo'
 import icon from '../../resources/icon.png?asset'
@@ -331,6 +332,7 @@ function buildMenu() {
         { label: 'Save a Copy to Simple Vault', click: send('file.vault') },
         { type: 'separator' },
         { label: 'Add Data…', click: send('data.add') },
+        { label: 'Add a Chart from Simple Budget…', click: send('data.addVisual') },
         { label: 'Refresh All', click: send('data.refresh') },
         { type: 'separator' },
         { label: 'Export PDF…', click: send('file.exportPdf') },
@@ -420,6 +422,34 @@ function registerIpc() {
     if (!isBytes(data)) throw new Error('Invalid data')
     await store.atomicWrite(target, data)
     return { mtime: (await fs.stat(target)).mtimeMs }
+  })
+
+  // Charts published for Simple Budget (.svisual). The file is picked here, in a save dialog, and remembered as
+  // approved on this computer only: a project file names the path, but can't make Simple Viz write anywhere the user
+  // didn't pick on this computer.
+  handle('visual:pick-target', async (_e, name: unknown) => {
+    if (typeof name !== 'string') throw new Error('Invalid arguments')
+    const res = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: `${name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100).trim() || 'Chart'}.svisual`,
+      filters: [{ name: 'Simple Visual', extensions: ['svisual'] }]
+    })
+    if (res.canceled || !res.filePath) return null
+    let target = path.resolve(res.filePath)
+    if (extOf(target) !== 'svisual') {
+      // The dialog confirmed overwriting only the name it returned.
+      target = `${target}.svisual`
+      if (existsSync(target)) throw new Error(`${path.basename(target)} already exists. Choose another name.`)
+    }
+    await addTrust([`write-visual:${target}`])
+    return target
+  })
+
+  handle('visual:write', async (_e, p: unknown, json: unknown) => {
+    if (!isAbs(p) || typeof json !== 'string' || extOf(p) !== 'svisual') throw new Error('Invalid arguments')
+    const target = path.resolve(p)
+    if (!(await trust()).has(`write-visual:${target}`)) throw new Error(`Choose Publish for Simple Budget again to save ${path.basename(target)} on this computer.`)
+    // Checked here too: the window can't write anything that isn't a valid chart file.
+    await store.atomicWrite(target, JSON.stringify(parseVisual(json)), 0o600)
   })
 
   handle('files:grant-dropped', async (_e, p: unknown) => {

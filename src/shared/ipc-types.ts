@@ -98,6 +98,10 @@ export interface SimpleVizApi {
   sendToVault(path: string): Promise<{ ok: true } | { ok: false; error: string }>
   saveDialog(defaultName: string, extensions: string[]): Promise<string | null>
   writeFile(path: string, data: Uint8Array): Promise<{ mtime: number }>
+  /** Asks where to publish a chart for Simple Budget (a .svisual file) and approves writing there on this computer. */
+  visualPickTarget(name: string): Promise<string | null>
+  /** Writes a published chart's file: only to a path approved by visualPickTarget on this computer. */
+  visualWrite(path: string, json: string): Promise<void>
   /** Writes a fresh copy of the example project into the user's data folder; returns the project file's path. */
   openExample(): Promise<string>
   /** Portable packages: each table's cached copy as Parquet, by `sourceId__alias`. */

@@ -144,6 +144,9 @@ export interface Chart {
   options: ChartOptions
   /** Reusable component: offered first when building dashboards. */
   favorite?: boolean
+  /** Published for Simple Budget: rewritten to this .svisual file when its data changes (only where the user picked
+   *  it on this computer). */
+  publish?: { path: string }
   updatedAt: number
 }
 

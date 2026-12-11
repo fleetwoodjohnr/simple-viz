@@ -9,15 +9,17 @@ import { DEFAULT_SETTINGS, type RecentFile, type RecoveryEntry, type Settings } 
  * Atomic write: write a sibling temp file, fsync it, then rename over the target.
  * A crash mid-write leaves either the old file or the new one, never a torn file.
  */
-export async function atomicWrite(target: string, data: Uint8Array | string): Promise<void> {
+export async function atomicWrite(target: string, data: Uint8Array | string, forceMode?: number): Promise<void> {
   const dir = path.dirname(target)
   const tmp = path.join(dir, `.${path.basename(target)}.${crypto.randomBytes(6).toString('hex')}.tmp`)
-  let mode: number | undefined
-  try {
-    mode = (await fs.stat(target)).mode
-  } catch {
-    /* new file */
-  }
+  // `forceMode`: always this mode (0o600 for files only their owner should read); otherwise the old file's.
+  let mode = forceMode
+  if (mode === undefined)
+    try {
+      mode = (await fs.stat(target)).mode
+    } catch {
+      /* new file */
+    }
   try {
     const fh = await fs.open(tmp, fsc.O_CREAT | fsc.O_WRONLY | fsc.O_TRUNC, mode ?? 0o644)
     try {

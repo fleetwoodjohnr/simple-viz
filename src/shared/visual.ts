@@ -199,3 +199,83 @@ export function vizEncodings(v: Pick<Visual, 'columns'>, type: string): Encoding
   if (type === 'sankey') return { x: dims.map(dim), y: measures.slice(0, 1).map(sum), detail: [], tooltip: [] }
   return { x: dims.slice(0, 1).map(dim), y: measures.map(sum), color: dims[1] && dim(dims[1]), detail: [], tooltip: [] }
 }
+
+// ---------- writing ----------
+
+/** A result column as the publisher sees it: its title, whether it's a dimension, its engine type, and the field's
+ *  date grain and number format, if any. */
+export interface ResultColumn {
+  name: string
+  kind: 'dim' | 'measure'
+  type: string
+  grain?: string
+  format?: string
+}
+
+const NUMERIC = /^(TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|FLOAT|DOUBLE|DECIMAL|REAL)/
+// eslint-disable-next-line no-control-regex
+const clean = (s: string, max: number) => [...s.replace(/[\u0000-\u001f\u007f]/g, ' ')].slice(0, max).join('').trim()
+
+function column(c: ResultColumn): Omit<VisualColumn, 'name'> {
+  if (c.kind === 'measure') {
+    const f = c.format ?? ''
+    return { role: 'measure', type: 'number', ...(f.includes('%') ? { format: 'percent' as const } : f.includes('$') ? { format: 'currency' as const, currency: 'USD' } : {}) }
+  }
+  if (GRAINS.includes(c.grain ?? '')) return { role: 'dimension', type: 'date', grain: c.grain as VisualColumn['grain'] }
+  const t = c.type.toUpperCase()
+  if (t === 'DATE') return { role: 'dimension', type: 'date' }
+  if (t.startsWith('TIMESTAMP')) return { role: 'dimension', type: 'datetime' }
+  if (t === 'BOOLEAN') return { role: 'dimension', type: 'boolean' }
+  return { role: 'dimension', type: NUMERIC.test(t) ? 'number' : 'text' }
+}
+
+function cell(v: unknown, c: VisualColumn): VisualCell {
+  if (v === null || v === undefined) return null
+  switch (c.type) {
+    case 'number': {
+      const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN
+      return Number.isFinite(n) ? n : null
+    }
+    case 'boolean':
+      return typeof v === 'boolean' ? v : null
+    case 'date': {
+      const d = String(v).slice(0, 10)
+      return isDate(d) ? d : null
+    }
+    case 'datetime': {
+      // The engine gives "2026-12-01 09:30:00[.123456][+00]"; the file wants RFC 3339 (taken as UTC without a zone).
+      const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?)(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(String(v))
+      if (!m) return null
+      const zone = !m[3] || m[3] === 'Z' ? 'Z' : m[3].length === 3 ? `${m[3]}:00` : m[3].includes(':') ? m[3] : `${m[3].slice(0, 3)}:${m[3].slice(3)}`
+      const s = `${m[1]}T${m[2]}${zone}`
+      return isStamp(s) ? s : null
+    }
+    default:
+      return [...String(v)].slice(0, MAX_TEXT).join('')
+  }
+}
+
+/** A chart's result as a Simple Visual file: dimensions first, then measures (the order says how it's drawn), at most
+ *  50 columns and 10,000 rows, names unique ignoring case. */
+export function toVisual(chart: { name: string; type: string; options: Shape & { title?: string } }, all: ResultColumn[], rows: unknown[][], appVersion: string): Visual {
+  const order = all.map((_, i) => i).sort((a, b) => Number(all[a].kind === 'measure') - Number(all[b].kind === 'measure') || a - b).slice(0, MAX_COLUMNS)
+  const cols = order.map((i) => all[i])
+  const seen = new Set<string>()
+  const columns = cols.map((c, i): VisualColumn => {
+    const base = clean(c.name, 190) || `Column ${i + 1}`
+    let name = base
+    for (let n = 2; seen.has(name.toLowerCase()); n++) name = `${base} (${n})`
+    seen.add(name.toLowerCase())
+    return { name, ...column(c) }
+  })
+  return {
+    format: 'simple-visual',
+    version: 1,
+    title: clean(chart.options.title || chart.name, 200),
+    chart: fileChart(chart.type, chart.options),
+    source: { app: 'Simple Viz', appVersion: clean(appVersion, 40) },
+    updatedAt: new Date().toISOString(),
+    columns,
+    rows: rows.slice(0, MAX_ROWS).map((r) => columns.map((c, i) => cell(r[order[i]], c)))
+  }
+}

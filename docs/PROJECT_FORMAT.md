@@ -26,7 +26,7 @@ The schema is `Project` in [`src/shared/project.ts`](../src/shared/project.ts) (
 | `models` | Tables related by fields (relationships with cardinality) |
 | `hierarchies` | Saved drill paths |
 | `calcs`, `params` | Calculated fields (per dataset) and parameters |
-| `charts` | Type, dataset, field encodings, filters, options (format, reference lines, forecast, map…) |
+| `charts` | Type, dataset, field encodings, filters, options (format, reference lines, forecast, map…), and `publish: { path }` for a chart published to Simple Budget as a `.svisual` file |
 | `dashboards` | Size, items (charts, text, images, shapes, buttons, filters, containers) with positions, actions |
 | `maps` | Custom maps: GeoJSON areas kept in the project so it stays portable |
 
@@ -40,6 +40,8 @@ and the refresh status offers to find the file (if the moved file sits next to t
 - Every part of `project.json` is checked and normalised (`src/core/project/sviz.ts`); unknown fields are dropped.
 - A project names files, servers and addresses to read. Before reading any it hasn't been allowed to read on this
   computer, Simple Viz lists them and asks (see [SECURITY.md](SECURITY.md)).
+- A chart's `publish.path` is written only if the user picked that file in **Publish for Simple Budget** on this
+  computer; a project from elsewhere can't make Simple Viz write anywhere.
 - Nothing in a project runs code: formulas are SQL checked by the same read-only gate as the SQL editor, and custom
   visuals are JSON templates filled with data.
 
