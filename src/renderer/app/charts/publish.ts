@@ -80,6 +80,8 @@ export async function togglePublish(c: Chart) {
   try {
     const path = await window.simpleViz.visualPickTarget(c.name)
     if (!path) return
+    // Writing a file this project reads would refresh it, and write it again, forever.
+    if (get().project?.sources.some((s) => s.kind === 'file' && s.path === path)) return toast(`${base(path)} is data this project reads. Choose another file.`, 'error')
     setPublish(c.id, { path })
     await publishAll(c.id)
     set({
