@@ -1,7 +1,7 @@
 # Implementation status
 
-_Last updated: 2026-11-11 · M0–M9 complete (with the limits listed at the end of M9 and in docs/TABLEAU_PARITY.md)
-· version 0.2.0 · verified with automated tests on Linux (Fedora 44); CI builds, packages and tests on
+_Last updated: 2026-12-11 · M0–M9 complete (with the limits listed at the end of M9 and in docs/TABLEAU_PARITY.md)
+· version 0.3.0 · verified with automated tests on Linux (Fedora 44); CI builds, packages and tests on
 Linux, Windows and macOS._
 
 "Done" means implemented **and** covered by a passing automated test. A button existing in the UI does not count.
@@ -11,9 +11,9 @@ Linux, Windows and macOS._
 | Suite | Result |
 |---|---|
 | `npm run typecheck` | ✅ clean |
-| `npm test` (unit) | ✅ 127 tests |
-| `npm run test:integration` (real DuckDB, files; PostgreSQL 17 (also through its ODBC driver), MariaDB 11, SQL Server 2022, Oracle 23ai Free, ClickHouse 24.8, Trino 470, the BigQuery emulator, moto, S3Mock, Azurite in podman) | ✅ 138 tests |
-| `npm run e2e:headless` (the real app) | ✅ 38 tests in 22 specs: acceptance (24 steps), a11y (WCAG 2.2 AA, light and dark), analytics, arrow/xls, charts, connectors (ODBC, Google Sheets), dashboards, data, example, layout, maps, model, objects, projects, MySQL, PostgreSQL, remote files, SQL editor, SQL Server, smoke, tiled; updater (packaged only) |
+| `npm test` (unit) | ✅ 137 tests |
+| `npm run test:integration` (real DuckDB, files; PostgreSQL 17 (also through its ODBC driver), MariaDB 11, SQL Server 2022, Oracle 23ai Free, ClickHouse 24.8, Trino 470, the BigQuery emulator, moto, S3Mock, Azurite in podman) | ✅ 137 tests, 2 skipped |
+| `npm run e2e:headless` (the real app) | ✅ 41 tests in 24 specs: acceptance (24 steps), a11y (WCAG 2.2 AA, light and dark), analytics, arrow/xls, charts, connectors (ODBC, Google Sheets), dashboards, data, example, layout, maps, model, objects, projects, MySQL, PostgreSQL, remote files, SQL editor, SQL Server, smoke, tiled, visual (charts shared with Simple Budget); updater (packaged only). On 2026-12-11 SQL Server timed out once while the machine was busy and passed on rerun |
 | `npm run bench` (statistics on 10M rows) | ✅ see M5 |
 | Packaged Linux build (`electron-builder --linux dir`) + e2e | ✅ |
 | CI: Linux, Windows, macOS (arm64; Intel under Rosetta) build, test, package, test the packaged app; deb/rpm install on Ubuntu 22.04/24.04, Debian 12, Fedora 44; npm audit; CodeQL | ✅ run 43104020100 (commit a83d76c). The M3, M4 and M5 runs had failed (an engine reboot under running queries, a save/recent-files race on Windows, stuck test workers); fixed in 8b8a2c3. The Intel smoke test under Rosetta passed on retry (first-launch translation); its launch wait no longer times out at 30 s |

@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-11
 
+- **Charts shared with Simple Budget, both ways.** Add → **Chart from Simple Budget** (also in the File menu and
+  command palette) adds a chart Simple Budget published, as a source that refreshes when Simple Budget rewrites it
+  and a chart drawn the way the file says. A chart's Export menu → **Publish for Simple Budget** writes its rows to
+  a `.svisual` file Simple Budget shows on a dashboard, rewritten after each refresh that changes the data and each
+  edit of the chart. Simple Viz writes only to a file picked on this computer; a published file isn't encrypted.
+  Format: [docs/SIMPLE_VISUAL_FORMAT.md](docs/SIMPLE_VISUAL_FORMAT.md). Needs Simple Budget 0.2.0.
+- Whole-file writes refuse anything already at their temporary name. Build tools: cross-spawn 7.1.2 and
+  electron-builder 26.18.1 (npm audit).
 - **Save a copy to Simple Vault** (title bar, command palette; File menu on macOS): saves the project, then hands it to Simple Vault,
   which adds it to a vault (unlocking it first if it is locked). The file on disk stays where it is.
 
