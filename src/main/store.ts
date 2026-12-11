@@ -21,7 +21,7 @@ export async function atomicWrite(target: string, data: Uint8Array | string, for
       /* new file */
     }
   try {
-    const fh = await fs.open(tmp, fsc.O_CREAT | fsc.O_WRONLY | fsc.O_TRUNC, mode ?? 0o644)
+    const fh = await fs.open(tmp, fsc.O_CREAT | fsc.O_EXCL | fsc.O_WRONLY, mode ?? 0o644)
     try {
       await fh.writeFile(data)
       await fh.sync()
