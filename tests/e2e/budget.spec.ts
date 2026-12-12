@@ -102,3 +102,80 @@ test('a refused or missing Simple Budget says what to do', async () => {
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Simple Budget')
   await quit(app)
 })
+
+test('publish a dashboard to Simple Budget, update it, settle a conflict and open it back', async () => {
+  const { app, page } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await page.getByTestId('start-budget').click()
+  await expect(page.getByRole('dialog')).toContainText('Connected to “Demo data”')
+  await page.getByTestId('budget-add').click()
+  await page.getByTestId('relation-transactions').click()
+  await expect(page.getByTestId('relation-rows')).toHaveText('3 rows', { timeout: 20_000 })
+  // A chart of spending by merchant on a dashboard.
+  await page.evaluate(() => {
+    const sv = (window as any).__sv
+    sv.P.edit((p: any) => ({
+      ...p,
+      charts: [{ id: 'c1', name: 'By merchant', dataset: 'transactions', type: 'bar', enc: { x: [{ field: 'merchant' }], y: [{ field: 'spending', agg: 'sum' }], detail: [], tooltip: [] }, filters: [], options: {}, updatedAt: 1 }],
+      dashboards: [{ id: 'd1', name: 'Spending', size: { mode: 'fit', w: 1200, h: 800 }, items: [{ id: 'i1', kind: 'chart', chartId: 'c1', x: 0, y: 0, w: 600, h: 400 }], actions: [], updatedAt: 1 }]
+    }))
+    sv.set({ workspace: 'dashboards' })
+  })
+  const publish = async () => {
+    await page.getByTestId('dashboard-export').click()
+    await page.getByTestId('publish-budget').click()
+    await page.getByTestId('budget-publish-go').click()
+  }
+  await publish()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect.poll(() => budget.dashboards.size).toBe(1)
+  const [id, first] = [...budget.dashboards][0]
+  expect(first.revision).toBe(1)
+  // The design only: no rows, no paths, no token.
+  const body = JSON.stringify(first.packages[0])
+  expect(body).toContain('"format":"simple-viz-dashboard"')
+  expect(body).not.toMatch(/Zebra Cafe|Grocer/)
+  expect(body).not.toContain(budget.token)
+  expect(await page.evaluate(() => (window as any).__sv.get().project.budgetLinks)).toEqual({ d1: { profileId: budget.profileId, dashboardId: id, revision: 1 } })
+
+  // Publishing again updates the same dashboard.
+  await publish()
+  await expect.poll(() => budget.dashboards.get(id)!.revision).toBe(2)
+  expect(budget.dashboards.size).toBe(1)
+
+  // It changed in Simple Budget meanwhile: Simple Viz says so, and Overwrite publishes over that revision.
+  budget.touch(id)
+  await publish()
+  await expect(page.getByRole('dialog')).toContainText('This dashboard changed in Simple Budget')
+  await expect(page.getByRole('dialog')).toContainText('revision 3')
+  await page.getByTestId('budget-conflict-overwrite').click()
+  await expect.poll(() => budget.dashboards.get(id)!.revision).toBe(4)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Open it back from Simple Budget: a new project reading the same tables, linked to revision 4.
+  await page.evaluate(() => (window as any).__sv.set({ dirty: false }))
+  await page.evaluate(() => (window as any).__sv.runCommand('file.openBudget'))
+  await page.getByTestId('budget-open-Spending').click()
+  await expect.poll(() => page.evaluate(() => (window as any).__sv.get().project?.title)).toBe('Spending')
+  await expect.poll(() => page.evaluate(() => (window as any).__sv.get().project?.budgetLinks)).toEqual({ d1: { profileId: budget.profileId, dashboardId: id, revision: 4 } })
+  const project = await page.evaluate(() => (window as any).__sv.get().project)
+  expect(project.sources).toMatchObject([{ kind: 'simple-budget', profileId: budget.profileId, tables: [{ alias: 'transactions', ref: 'transactions' }] }])
+  expect(project.charts.map((c: { id: string }) => c.id)).toEqual(['c1'])
+  await quit(app)
+})
+
+test('Simple Budget’s “Edit in Simple Viz” opens its dashboard', async () => {
+  budget.dashboards.set('dash-from-budget', {
+    revision: 2,
+    savedBy: 'Simple Viz',
+    packages: [{ format: 'simple-viz-dashboard', schemaVersion: 1, id: 'dash-from-budget', revision: 2, name: 'Bills', createdAt: 1, updatedAt: 1, app: { name: 'Simple Viz', version: '0.4.0' }, engine: { version: '1.0.0', requires: '1.0.0' }, home: 'd1', dashboards: [{ id: 'd1', name: 'Bills', size: { mode: 'fit', w: 1200, h: 800 }, items: [], actions: [], updatedAt: 1 }], charts: [], calcs: [], params: [], hierarchies: [], datasets: [], models: [], maps: [], requires: { source: 'simple-budget', tables: [{ name: 'accounts', columns: [{ name: 'id', type: 'VARCHAR' }] }] } }]
+  })
+  // Paired before (the token is in the keychain): connect once so it's stored.
+  const { app, page, userData } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await page.getByTestId('start-budget').click()
+  await page.getByTestId('budget-add').click()
+  await quit(app)
+  const second = await launch({ userData, env: { SIMPLE_SUITE_DIR: budget.dir }, args: ['--budget-dashboard=dash-from-budget'] })
+  await expect.poll(() => second.page.evaluate(() => (window as any).__sv.get().project?.title)).toBe('Bills')
+  await expect.poll(() => second.page.evaluate(() => (window as any).__sv.get().workspace)).toBe('dashboards')
+  await quit(second.app)
+})

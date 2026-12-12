@@ -144,6 +144,7 @@ export function App() {
     window.addEventListener('keydown', handleKeydown, true)
     const offs = [
       api.onOpenFiles((f) => void P.openFiles(f)),
+      api.onBudgetDashboard((id) => void P.openBudgetDashboard(id)),
       api.onCloseRequest(() => P.requestQuit()),
       api.onMenuCommand((id) => void runCommand(id)),
       api.onEngineStatus((s) => P.onEngineStatus(s)),

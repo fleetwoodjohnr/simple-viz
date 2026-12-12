@@ -17,7 +17,7 @@ import { align, distribute, clampItem, snap, layoutContainer, findSlot, tileItem
 import { newId } from '@/core/project/sviz'
 import { GRID, SIZES, type DashAction, type DashItem, type Dashboard, type Device, type Selections } from 'simple-viz-to-budget-core/types/dashboards'
 
-const { LayoutDashboard, Bookmark, Plus, Copy, Star, Trash2, MoreHorizontal, Type, Filter, MousePointerClick, Image, Square, Columns3, Rows3, Lock, Unlock, Group, Ungroup, Eye, Pencil, Maximize, Download, RotateCcw, AlignLeft, AlignCenterHorizontal, AlignRight, AlignStartHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, X, FileText, FileCode2, SlidersHorizontal, Monitor, Tablet, Smartphone, LayoutGrid } = Icons
+const { Send, LayoutDashboard, Bookmark, Plus, Copy, Star, Trash2, MoreHorizontal, Type, Filter, MousePointerClick, Image, Square, Columns3, Rows3, Lock, Unlock, Group, Ungroup, Eye, Pencil, Maximize, Download, RotateCcw, AlignLeft, AlignCenterHorizontal, AlignRight, AlignStartHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, X, FileText, FileCode2, SlidersHorizontal, Monitor, Tablet, Smartphone, LayoutGrid } = Icons
 
 export function newDashboard(name: string, items: DashItem[] = []): Dashboard {
   return { id: newId(), name, size: { mode: 'fit', w: 1366, h: 768 }, items, actions: [{ id: newId(), kind: 'filter', source: '*', target: '*' }], updatedAt: Date.now() }
@@ -262,6 +262,7 @@ function Workspace({ d: saved }: { d: Dashboard }) {
     setDash({ device: v, selected: [] })
   }
   const dark = useApp((s) => s.dark)
+  const readsBudget = useApp((s) => !!s.project?.sources.some((x) => x.kind === 'simple-budget'))
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -306,6 +307,14 @@ function Workspace({ d: saved }: { d: Dashboard }) {
               <MenuItem icon={<FileCode2 />} onSelect={() => void exportDashboardHtml(d, canvasRef.current, dark)} data-testid="export-html">
                 Web page (HTML)
               </MenuItem>
+              {readsBudget && (
+                <>
+                  <MenuSep />
+                  <MenuItem icon={<Send />} onSelect={() => set({ dialog: { kind: 'publish-budget', dashId: d.id } })} data-testid="publish-budget">
+                    Publish to Simple Budget…
+                  </MenuItem>
+                </>
+              )}
             </MenuContent>
           </Menu>
         </div>

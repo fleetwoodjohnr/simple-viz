@@ -8,13 +8,15 @@ export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error'
 
 export type Dialog =
   | { kind: 'settings'; section?: string }
-  | { kind: 'confirm-close'; then: 'close' | 'quit' | 'new' | { open: string } }
+  | { kind: 'confirm-close'; then: 'close' | 'quit' | 'new' | { open: string } | { budget: string } }
   | { kind: 'shortcuts' }
   | { kind: 'about' }
   | { kind: 'palette' }
   | { kind: 'add-data' }
   | { kind: 'connect-db'; kind2: ServerKind }
   | { kind: 'connect-budget' }
+  | { kind: 'publish-budget'; dashId: string }
+  | { kind: 'open-budget' }
   | { kind: 'connect-remote'; provider?: 'gsheets' }
   | { kind: 'sheet-picker'; path: string; sourceId?: string }
   | { kind: 'relink'; sourceId: string }

@@ -10,6 +10,14 @@
   reconnect…** to get it back. The data stays in memory: never in the project, its cache, a portable copy or a
   `.svisual` file. Protocol: [docs/SIMPLE_SUITE_LINK.md](docs/SIMPLE_SUITE_LINK.md). Needs Simple Budget 0.4.0.
 
+- **Publish to Simple Budget.** A dashboard's Export menu → **Publish to Simple Budget…** sends it, and the
+  dashboards it opens, to Simple Budget, which then shows it by itself, live with its data, even without Simple Viz.
+  Only the design goes: charts, filters, calculations, parameters, datasets' SQL and the tables they read, never
+  rows. What would stop it is listed first (a chart over another source, changed column types). Publishing again
+  updates the same dashboard in Simple Budget; if it changed there meanwhile, choose **Overwrite**, **Open theirs** or
+  **Publish as a copy**. Options: make it Simple Budget's home page, keep what viewers chose. **Open from Simple
+  Budget** (Home, File menu) and Simple Budget's **Edit in Simple Viz** open one back as a project.
+
 - **One engine with Simple Budget.** Charts, calculations, the SQL gate and the dashboard canvas now come from the
   shared core, simple-viz-to-budget-core, which Simple Budget uses too: a dashboard computes and draws the same in
   both apps.

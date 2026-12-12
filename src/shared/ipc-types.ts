@@ -135,6 +135,12 @@ export interface SimpleVizApi {
   /** Tables offered by a database, for the connection dialog. */
   connectionTables(draft: ConnectionDraft): Promise<string[]>
   /** Connect → Simple Budget: pairs (Simple Budget asks the person) and lists the tables it offers. */
+  /** Publishes a dashboard package to Simple Budget (profile null: any profile already paired). */
+  budgetPublish(profileId: string | null, pkg: object, resetViewers: boolean): Promise<BudgetReply<BudgetSaved>>
+  budgetDashboards(profileId: string | null): Promise<BudgetReply<BudgetDashboardSummary[]>>
+  budgetDashboard(profileId: string | null, id: string): Promise<BudgetReply<BudgetDashboardSummary & { body: string }>>
+  /** Simple Budget asked to edit one of its dashboards here (--budget-dashboard=<id>). */
+  onBudgetDashboard(cb: (id: string) => void): () => void
   connectBudget(): Promise<{ profileId: string; profileLabel: string; datasets: { name: string; label: string; about: string }[]; relationships: { from: [string, string]; to: [string, string] }[] }>
   /** Store or delete (null) the password of a source in the OS keychain. */
   credentialSet(sourceId: string, password: string | null): Promise<void>
@@ -171,3 +177,22 @@ export interface SimpleVizApi {
 }
 
 export type { EngineConfig }
+
+/** A Simple Budget answer with the profile it came from. */
+export interface BudgetReply<T> {
+  profileId: string
+  profileLabel: string
+  result: T
+}
+
+export interface BudgetDashboardSummary {
+  id: string
+  name: string
+  revision: number
+  updatedAt: string
+  savedBy: string
+  home: boolean
+}
+
+/** Published (with what Simple Budget noticed but accepted), or someone else published since the base revision. */
+export type BudgetSaved = { revision: number; problems: string[] } | { conflict: { revision: number; updatedAt: string; savedBy: string } }

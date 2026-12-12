@@ -75,8 +75,8 @@ for 10 seconds is closed.
 
 Scopes:
 * `read` (every table) is always granted.
-* `dashboards` (publishing dashboards into Simple Budget) is granted when asked for. Publishing comes in a later
-  version of this document.
+* `dashboards` (publishing dashboards into Simple Budget and opening them back; see Dashboards below) is granted
+  when asked for.
 
 Settings → Connected apps lists paired apps, what they did, and a Disconnect button. Disconnecting voids the
 token and closes the app's connections at once, after a `revoked` event.
@@ -123,6 +123,41 @@ token and closes the app's connections at once, after a `revoked` event.
 
 The transaction tables have `txn_id`, `account_id`, `category_id` and `merchant_id`. `describe` lists how they
 join `accounts`, `categories` and `merchants`.
+
+### Dashboards
+
+A dashboard made in Simple Viz is published into Simple Budget as a dashboard package: the format of
+simple-viz-to-budget-core (`DASHBOARD_PACKAGE.md` there), the design only, never rows, file paths or credentials.
+Simple Budget keeps it and shows it with its own engine, so it works without Simple Viz. These requests need the
+`dashboards` scope; without it they answer `forbidden`.
+
+| `op` | Arguments | Result |
+|---|---|---|
+| `dashboards.list` | | `[{ id, name, revision, updatedAt, savedBy, section, home }]` |
+| `dashboards.get` | `dashboard` (its id) | the same, with `body` (the package as JSON text) and `userState` |
+| `dashboards.put` | `package` (a JSON object), `baseRevision` (the revision it was made from; `null` for a new one), `resetViewers` (optional) | `{ revision, dashboard, problems }`, or `{ conflict: { revision, updatedAt, savedBy } }` |
+| `dashboards.history` | `dashboard` | `[{ revision, name, savedAt, savedBy }]`, newest first, the latest 50 |
+| `dashboards.restore` | `dashboard`, `revision` | as `put`: the old revision becomes a new one |
+| `dashboards.delete` | `dashboard` | `{}` |
+
+* **Ids.** A package's `id` is 8 to 64 letters, digits and dashes, starting with a letter or digit. The argument is
+  `dashboard`, not `id`, which every frame already uses.
+* **Checks.** Simple Budget checks the size (20 MB at most), the format and the version, then its window checks the
+  whole package with the shared core: every part, every dataset's SQL through the same gate as Simple Viz's (one
+  `SELECT` over the package's tables and datasets, no files, no network, no settings), the engine version, and every
+  table and column it reads against the ones Simple Budget offers. Anything wrong is `invalid`, with a message
+  saying what. A dataset can't take the name of one of Simple Budget's tables.
+* **Revisions.** `put` is accepted only when `baseRevision` is the revision Simple Budget has (`null` when it has
+  none). Otherwise nothing changes and the result is a `conflict`, with the revision Simple Budget has (0: it was
+  deleted), when and by whom. The app then asks the person: overwrite (publish again with that revision as the base),
+  open theirs, or publish as a copy (a new id). Simple Budget keeps each dashboard's latest 50 revisions.
+* **Viewers' choices.** Filters, the page shown and parameter values chosen in Simple Budget are kept across
+  revisions, unless `resetViewers` is `true`.
+* **`placement`** in the package: `home: true` shows it instead of the Overview dashboard (one at most);
+  `section` is kept for a later version.
+
+After `put`, `restore` or `delete`, Simple Budget shows the change at once. Its "Edit in Simple Viz" starts Simple
+Viz with one argument, `--budget-dashboard=<id>`, and Simple Viz opens it with `dashboards.get`.
 
 ## Events
 

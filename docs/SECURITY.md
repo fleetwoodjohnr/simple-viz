@@ -55,10 +55,17 @@ socket (a named pipe on Windows) only this user can open, found through a discov
   cents and becomes an exact `DECIMAL(18,2)`.
 - **Locking Simple Budget, switching its profile or disconnecting Simple Viz** in its settings ends the connection at
   once; Simple Viz shows why and keeps nothing.
+- **Publishing a dashboard** (the `dashboards` scope, asked for at pairing) sends a dashboard package: its design and
+  the SQL of its datasets, never rows, file paths, sources other than Simple Budget or tokens
+  (`src/core/project/budget-package.ts`). Simple Budget checks it again in full before keeping it, and runs it in its
+  own locked-down engine. **Open from Simple Budget** and `--budget-dashboard=<id>` (one argument, so an id can't
+  pass for an option; ids start with a letter or digit) read a package back; it becomes a project like any other,
+  reading the same profile.
 
 `tests/integration/budget.test.ts` checks the engine side (exact money, refused names and values, nothing in the
 cache or a package); `tests/e2e/budget.spec.ts` drives the whole path against a stand-in that speaks Simple Budget's
-side of the link, including locking and revoking, and searches every file Simple Viz wrote for a merchant name.
+side of the link, including locking and revoking, publishing, conflicts and opening a dashboard back, and searches
+every file Simple Viz wrote, and every package it published, for a merchant name.
 
 ## ODBC
 

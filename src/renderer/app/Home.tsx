@@ -92,6 +92,10 @@ export function Home() {
             <p className="mt-1 text-[13.5px] text-text-2">Connect data, explore it with SQL or charts, and share dashboards that stay up to date.</p>
           </div>
           <div className="flex gap-2">
+            <Btn onClick={() => runCommand('file.openBudget')} data-testid="open-budget">
+              <Wallet className="size-4" />
+              Open from Simple Budget
+            </Btn>
             <Btn onClick={() => runCommand('file.open')}>
               <FolderOpen className="size-4" />
               Open

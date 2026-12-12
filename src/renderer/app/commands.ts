@@ -120,6 +120,7 @@ const go = (workspace: Workspace) => () => set({ workspace })
 
 def({ id: 'file.new', label: 'New project', global: true, run: () => P.newProject() })
 def({ id: 'file.open', label: 'Open project…', global: true, run: () => P.openDialog() })
+def({ id: 'file.openBudget', label: 'Open from Simple Budget…', keywords: 'budget dashboard edit published', run: () => set({ dialog: { kind: 'open-budget' } }) })
 def({ id: 'file.save', label: 'Save', global: true, needsProject: true, run: () => P.save() })
 def({ id: 'file.saveAs', label: 'Save as…', global: true, needsProject: true, run: () => P.save(true) })
 def({

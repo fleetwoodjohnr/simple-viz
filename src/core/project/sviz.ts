@@ -53,6 +53,12 @@ export function migrate(raw: unknown): Project {
 const arr = (v: unknown) => (Array.isArray(v) ? v : [])
 const str = (v: unknown, d = '') => (typeof v === 'string' ? v : d)
 
+function budgetLinks(v: unknown): Pick<Project, 'budgetLinks'> {
+  if (!v || typeof v !== 'object') return {}
+  const ok = Object.entries(v as Record<string, Record<string, unknown>>).filter(([, l]) => l && typeof l.profileId === 'string' && typeof l.dashboardId === 'string' && Number.isInteger(l.revision) && (l.revision as number) > 0)
+  return ok.length ? { budgetLinks: Object.fromEntries(ok.map(([k, l]) => [k, { profileId: l.profileId as string, dashboardId: l.dashboardId as string, revision: l.revision as number }])) } : {}
+}
+
 function normalize(p: Record<string, unknown>): Project {
   const sources = arr(p.sources).map((s: Source) => ({ ...s, tables: arr(s.tables), refresh: { ...DEFAULT_REFRESH, ...(s.refresh ?? {}) } })) as Source[]
   return {
@@ -70,6 +76,7 @@ function normalize(p: Record<string, unknown>): Project {
     params: arr(p.params).filter((x) => x && typeof x.name === 'string'),
     dashboards: arr(p.dashboards).filter((d) => d && typeof d.id === 'string').map((d) => ({ size: { mode: 'fit', w: 1366, h: 768 }, actions: [], ...d, items: arr(d.items) })),
     stories: arr(p.stories).filter((s) => s && typeof s.id === 'string' && typeof s.name === 'string').map((s) => ({ ...s, points: arr(s.points).filter((x) => x && typeof x.dashboard === 'string').map((x) => ({ id: str(x.id) || newId(), dashboard: x.dashboard, caption: str(x.caption), ...(x.selections && typeof x.selections === 'object' ? { selections: x.selections } : {}), ...(Array.isArray(x.marks) ? { marks: x.marks.filter((m: { item?: unknown; values?: unknown }) => m && typeof m.item === 'string' && m.values && typeof m.values === 'object') } : {}) })) })),
-    maps: arr(p.maps).filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string' && typeof m.nameProp === 'string' && m.geojson?.type === 'FeatureCollection' && Array.isArray(m.geojson.features))
+    maps: arr(p.maps).filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string' && typeof m.nameProp === 'string' && m.geojson?.type === 'FeatureCollection' && Array.isArray(m.geojson.features)),
+    ...budgetLinks(p.budgetLinks)
   }
 }

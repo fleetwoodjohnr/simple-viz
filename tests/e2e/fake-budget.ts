@@ -22,6 +22,8 @@ export class FakeBudget {
   revoked = false
   /** Requests received, as "op dataset". */
   log: string[] = []
+  /** Published dashboards: id → each revision's package (Simple Budget checks them with the shared core). */
+  dashboards = new Map<string, { revision: number; savedBy: string; packages: Record<string, unknown>[]; resetViewers?: boolean }>()
   tables: Record<string, Table> = {
     transactions: {
       columns: [
@@ -100,6 +102,22 @@ export class FakeBudget {
       const limit = Number(m.limit ?? 10_000)
       return ok({ columns: t.columns, rows: t.rows.slice(offset, offset + limit), total: t.rows.length, fingerprint: this.fp(String(m.dataset)) })
     }
+    if (m.op === 'dashboards.put') {
+      const pkg = m.package as Record<string, unknown>
+      const cur = this.dashboards.get(String(pkg.id))
+      const base = (m.baseRevision as number | null) ?? 0
+      if ((cur?.revision ?? 0) !== base) return ok({ conflict: { revision: cur?.revision ?? 0, updatedAt: '2026-12-12T10:00:00Z', savedBy: cur?.savedBy ?? '' } })
+      const revision = base + 1
+      this.dashboards.set(String(pkg.id), { revision, savedBy: 'Simple Viz', packages: [...(cur?.packages ?? []), { ...pkg, revision }], resetViewers: m.resetViewers === true })
+      return ok({ revision, problems: [] })
+    }
+    if (m.op === 'dashboards.list')
+      return ok([...this.dashboards].map(([id, d]) => ({ id, name: d.packages.at(-1)!.name, revision: d.revision, updatedAt: '2026-12-12T10:00:00Z', savedBy: d.savedBy, home: false })))
+    if (m.op === 'dashboards.get') {
+      const d = this.dashboards.get(String(m.dashboard))
+      if (!d) return fail('not_found', 'That dashboard isn’t in Simple Budget.')
+      return ok({ id: m.dashboard, name: d.packages.at(-1)!.name, revision: d.revision, updatedAt: '', savedBy: d.savedBy, home: false, body: JSON.stringify(d.packages.at(-1)) })
+    }
     if (m.op === 'subscribe') {
       for (const d of (m.datasets as string[]) ?? []) c.subs.add(d)
       return ok({})
@@ -111,6 +129,14 @@ export class FakeBudget {
   change(name: string, rows: Row[]) {
     this.tables[name].rows = rows
     for (const c of this.conns) if (c.subs.has(name)) this.send(c.socket, { event: 'changed', datasets: { [name]: this.fp(name) } })
+  }
+
+  /** Someone changes a published dashboard in Simple Budget (a restore, a rename): a new revision. */
+  touch(id: string, savedBy = 'Simple Budget') {
+    const d = this.dashboards.get(id)!
+    d.revision++
+    d.savedBy = savedBy
+    d.packages.push({ ...d.packages.at(-1)!, revision: d.revision })
   }
 
   lock() {

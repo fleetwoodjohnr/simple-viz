@@ -16,6 +16,7 @@ import { gateProblems, collectRefs, SAFE_TABLE_FUNCTIONS } from 'simple-viz-to-b
 import { explainError } from 'simple-viz-to-budget-core/errors'
 import { numberFromText } from '../core/profile'
 import { MACROS } from 'simple-viz-to-budget-core/calc/macros'
+import { numberCells } from 'simple-viz-to-budget-core/query/result'
 import { extractName, ident, isSafeType, lit, trimStatement } from './sql'
 import { extractSelect, sourceStat, readBytes, fileTables, type Memo, type Stat } from './ingest'
 import { sqlServerTables } from './sqlserver'
@@ -811,17 +812,8 @@ async function readPage(conn: DuckDBConnection, sql: string, offset = 0): Promis
 /** JSON-safe values; integers and decimals become numbers when that loses nothing a chart or grid would show. */
 export function toPage(reader: DuckDBResultReader, offset: number, limit: number): ResultPage {
   const columns = reader.columnNames().map((name, i) => ({ name, type: reader.columnType(i).toString() }))
-  const numeric = columns.map((c) => /^(BIGINT|HUGEINT|UBIGINT|UHUGEINT|DECIMAL)/.test(c.type))
-  const rows = reader.getRowsJson().slice(0, limit) as Value[][]
-  for (const row of rows)
-    for (let i = 0; i < row.length; i++) {
-      const v = row[i]
-      if (numeric[i] && typeof v === 'string') {
-        const n = Number(v)
-        if (Number.isFinite(n) && (columns[i].type.startsWith('DECIMAL') || Number.isSafeInteger(n))) row[i] = n
-      }
-    }
-  return { columns, rows, offset }
+  // The same rule Simple Budget's dashboard engine applies, so a chart reads the same values in both apps.
+  return { columns, rows: numberCells(columns, reader.getRowsJson().slice(0, limit) as Value[][]), offset }
 }
 
 

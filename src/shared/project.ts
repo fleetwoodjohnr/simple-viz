@@ -220,6 +220,15 @@ export interface Project {
   maps?: CustomMap[]
   /** Stories: dashboards in order, each with a caption (Tableau's story points). */
   stories?: Story[]
+  /** Dashboards published to Simple Budget (by dashboard id): publishing again updates the same one there. */
+  budgetLinks?: Record<string, BudgetLink>
+}
+
+/** Where a dashboard was published in Simple Budget, and the revision this project last published or opened. */
+export interface BudgetLink {
+  profileId: string
+  dashboardId: string
+  revision: number
 }
 
 

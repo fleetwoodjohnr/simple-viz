@@ -8,7 +8,7 @@ import { packProject, migrate } from '../core/project/sviz'
 import { DATA_EXTENSIONS, FILE_FORMATS, PROJECT_EXTENSION, SERVER, extractOnly, isBudgetSource, isServer, isServerSource, isRemotePath, isSheetFormat, odbcProblem, type BudgetSource, type Project, type Source } from '../shared/project'
 import * as store from './store'
 import * as creds from './credentials'
-import { isBudgetDataset, isBudgetProfile } from './budget-link'
+import { BudgetLink, isBudgetDashboardId, isBudgetDataset, isBudgetProfile } from './budget-link'
 import { BudgetSources, pairWithBudget } from './budget-source'
 import { EngineHost } from './engine-host'
 import { watchFiles } from './watch'
@@ -17,6 +17,7 @@ import { sendToVault } from './vault'
 import { parseVisual } from '../shared/visual'
 import { fetchTile, clearTiles } from './tiles'
 import { validTileTemplate } from 'simple-viz-to-budget-core/charts/geo'
+import { MAX_PACKAGE_BYTES } from 'simple-viz-to-budget-core/package/index'
 import icon from '../../resources/icon.png?asset'
 
 const isMac = process.platform === 'darwin'
@@ -58,6 +59,19 @@ async function readOpened(p: string): Promise<OpenedFile> {
 
 function filesFromArgv(argv: string[]): string[] {
   return argv.slice(app.isPackaged ? 1 : 2).filter((a) => !a.startsWith('-') && isAbs(path.resolve(a)) && OPEN_EXTENSIONS.includes(extOf(a)))
+}
+
+/** --budget-dashboard=<id>: Simple Budget's "Edit in Simple Viz". One token, so an id can't pass for an option. */
+function budgetDashboardFromArgv(argv: string[]): string | null {
+  const a = argv.find((x) => x.startsWith('--budget-dashboard='))
+  const id = a?.slice('--budget-dashboard='.length)
+  return isBudgetDashboardId(id) ? id : null
+}
+let pendingBudgetDashboard: string | null = null
+function openBudgetDashboard(id: string | null) {
+  if (!id) return
+  if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send('app:budget-dashboard', id)
+  else pendingBudgetDashboard = id
 }
 
 /** Project files arrive with their bytes; data files only as granted paths (the engine reads them). */
@@ -313,6 +327,8 @@ function createWindow(settings: Settings) {
     // Every (re)load of the page gets a fresh port to the engine.
     void engine.start().then(() => engine.connectRenderer())
     if (pendingOpen.length) void sendOpenFiles(pendingOpen.splice(0))
+    if (pendingBudgetDashboard) mainWindow?.webContents.send('app:budget-dashboard', pendingBudgetDashboard)
+    pendingBudgetDashboard = null
   })
 }
 
@@ -345,6 +361,7 @@ function buildMenu() {
       submenu: [
         { label: 'New Project', click: send('file.new') },
         { label: 'Open…', click: send('file.open') },
+        { label: 'Open from Simple Budget…', click: send('file.openBudget') },
         { type: 'separator' },
         { label: 'Save', click: send('file.save') },
         { label: 'Save As…', click: send('file.saveAs') },
@@ -550,6 +567,28 @@ function registerIpc() {
       relationships: (Array.isArray(relationships) ? relationships : []).filter((r) => ok(r?.from) && ok(r?.to)).slice(0, 200).map((r) => ({ from: r.from, to: r.to }))
     }
   })
+  // Simple Budget's dashboards: publish one, list them, open one. Each call connects with the profile's stored token
+  // (null: any profile already paired) and closes again; Simple Budget checks every package itself.
+  const withBudget = async <T>(profileId: unknown, fn: (l: BudgetLink) => Promise<T>) => {
+    if (profileId !== null && !isBudgetProfile(profileId)) throw new Error('Invalid Simple Budget profile')
+    const link = new BudgetLink()
+    try {
+      const h = await link.connect(profileId as string | null)
+      return { profileId: h.profileId, profileLabel: h.profileLabel, result: await fn(link) }
+    } finally {
+      link.close()
+    }
+  }
+  handle('budget:publish', (_e, profileId: unknown, pkg: unknown, resetViewers: unknown) => {
+    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg) || JSON.stringify(pkg).length > MAX_PACKAGE_BYTES) throw new Error('Invalid package')
+    const base = (pkg as { baseRevision?: unknown }).baseRevision
+    return withBudget(profileId, (l) => l.dashboards('put', { package: pkg, baseRevision: Number.isInteger(base) ? base : null, resetViewers: resetViewers === true }))
+  })
+  handle('budget:dashboards', (_e, profileId: unknown) => withBudget(profileId, (l) => l.dashboards('list')))
+  handle('budget:dashboard', (_e, profileId: unknown, id: unknown) => {
+    if (!isBudgetDashboardId(id)) throw new Error('Invalid dashboard')
+    return withBudget(profileId, (l) => l.dashboards<{ body: string }>('get', { dashboard: id })).then(async (r) => (await addTrust([`budget:${r.profileId}`]), r))
+  })
   handle('examples:open', () => openExample())
   handle('project:package', async (_e, tables: unknown) => {
     if (!Array.isArray(tables) || tables.length > 2000 || !tables.every((t) => t && isId(t.sourceId) && isName(t.alias) && (t.ref === undefined || (typeof t.ref === 'string' && t.ref.length <= 500)))) throw new Error('Invalid tables')
@@ -651,6 +690,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_e, argv) => {
     void sendOpenFiles(filesFromArgv(argv))
+    openBudgetDashboard(budgetDashboardFromArgv(argv))
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.focus()
@@ -667,6 +707,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     buildMenu()
     pendingOpen.push(...filesFromArgv(process.argv))
+    pendingBudgetDashboard = budgetDashboardFromArgv(process.argv)
     void engine.start()
     createWindow(await store.getSettings())
     scheduleUpdateCheck(() => mainWindow)

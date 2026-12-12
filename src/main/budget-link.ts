@@ -158,6 +158,8 @@ class Connection {
 const tokenId = (profileId: string) => `budget-${profileId}`
 export const isBudgetProfile = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9-]{1,56}$/.test(s)
 /** A Simple Budget table name: it becomes a table in the engine's `budget` catalog. */
+/** A dashboard's id in Simple Budget (as dashboard packages have them). */
+export const isBudgetDashboardId = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/.test(s)
 export const isBudgetDataset = (s: unknown): s is string => typeof s === 'string' && /^[a-z][a-z0-9_]{0,59}$/.test(s)
 const isProfileId = isBudgetProfile
 
@@ -247,6 +249,11 @@ export class BudgetLink {
       rows.push(...next.rows)
     }
     return { columns: first.columns, rows, fingerprint: first.fingerprint }
+  }
+
+  /** Simple Budget's dashboards: list, get or put (publish). Needs the `dashboards` scope. */
+  dashboards<T>(op: 'list' | 'get' | 'put', args: Record<string, unknown> = {}): Promise<T> {
+    return this.need().request<T>(`dashboards.${op}`, args)
   }
 
   subscribe(datasets: string[]): Promise<unknown> {

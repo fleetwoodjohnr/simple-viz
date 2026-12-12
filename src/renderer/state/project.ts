@@ -9,6 +9,9 @@ import { modelProblems } from 'simple-viz-to-budget-core/query/model'
 import { coerceParam } from 'simple-viz-to-budget-core/types/charts'
 import { setFormula } from 'simple-viz-to-budget-core/calc/compile'
 import type { OpenedFile, RecoveryEntry } from '@/shared/ipc-types'
+import { parsePackage } from 'simple-viz-to-budget-core/package/index'
+import { setDash } from 'simple-viz-to-budget-core/react/store'
+import { budgetPackage, projectFromPackage } from '@/core/project/budget-package'
 import type { SourceStatus } from '@/shared/engine-protocol'
 
 const api = () => window.simpleViz
@@ -192,7 +195,7 @@ function load(project: Project, path: string | null, dirty = false) {
 }
 
 /** Runs `then` once the current project is saved or discarded (asks when there are unsaved changes). */
-function whenClosed(then: 'close' | 'quit' | 'new' | { open: string }): boolean {
+function whenClosed(then: 'close' | 'quit' | 'new' | { open: string } | { budget: string }): boolean {
   if (get().project && get().dirty) {
     set({ dialog: { kind: 'confirm-close', then } })
     return false
@@ -257,11 +260,55 @@ export async function openPath(path: string) {
   }
 }
 
-export async function continueAfterClose(then: 'close' | 'quit' | 'new' | { open: string }) {
+export async function continueAfterClose(then: 'close' | 'quit' | 'new' | { open: string } | { budget: string }) {
   closeNow()
   if (then === 'quit') api().confirmClose()
   else if (then === 'new') load(blankProject(), null)
-  else if (typeof then === 'object') await openPath(then.open)
+  else if (typeof then === 'object') await ('budget' in then ? openBudgetDashboard(then.budget) : openPath(then.open))
+}
+
+const ipcMessage = (e: unknown) => String((e as Error)?.message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+
+/** Opens a dashboard from Simple Budget as a new project linked to it (also Simple Budget's "Edit in Simple Viz"). */
+export async function openBudgetDashboard(id: string) {
+  if (!whenClosed({ budget: id })) return
+  try {
+    const r = await api().budgetDashboard(get().project?.sources.find(isBudgetSource)?.profileId ?? null, id)
+    const { pkg } = parsePackage(r.result.body)
+    load(projectFromPackage(pkg, r), null, true)
+    set({ workspace: 'dashboards' })
+    setDash({ active: pkg.home, mode: 'view', selected: [] })
+    toast(`Opened “${pkg.name}” from Simple Budget. Publish it again to update it there.`, 'success')
+  } catch (e) {
+    toast(ipcMessage(e), 'error')
+  }
+}
+
+/**
+ * Publishes a dashboard (and those it opens) to Simple Budget. Returns what stops it, the conflict when Simple Budget
+ * has a newer revision than this project's, or nothing once published (the project then links to it).
+ */
+export async function publishToBudget(dashId: string, o: { home: boolean; copy: boolean; resetViewers: boolean; overwrite?: number }): Promise<{ problems: string[] } | { conflict: { revision: number; updatedAt: string; savedBy: string } } | null> {
+  const p = get().project
+  if (!p) return null
+  const { pkg, problems } = budgetPackage(p, dashId, { appVersion: await api().appVersion(), relations: get().relations, home: o.home, copy: o.copy })
+  if (problems.length) return { problems }
+  // Overwrite: publish over the revision Simple Budget has now.
+  if (o.overwrite !== undefined) {
+    pkg.baseRevision = o.overwrite || undefined
+    pkg.revision = o.overwrite + 1
+  }
+  const profile = p.sources.find(isBudgetSource)!.profileId
+  try {
+    const r = await api().budgetPublish(profile, pkg, o.resetViewers)
+    if ('conflict' in r.result) return { conflict: r.result.conflict }
+    const link = { profileId: r.profileId, dashboardId: pkg.id, revision: r.result.revision }
+    edit((q) => ({ ...q, budgetLinks: { ...q.budgetLinks, [dashId]: link } }), { undoable: false, engine: false })
+    toast(`Published to Simple Budget (revision ${r.result.revision}).${r.result.problems.length ? ` ${r.result.problems.join(' ')}` : ''}`, 'success')
+    return null
+  } catch (e) {
+    return { problems: [ipcMessage(e)] }
+  }
 }
 
 export function closeNow() {

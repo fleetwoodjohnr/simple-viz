@@ -70,7 +70,8 @@ export async function launch(opts: { userData?: string; settings?: Record<string
   cspViolations.set(app, violations)
   errors.set(app, [])
   // Bounded by the test's timeout: a first launch under Rosetta takes minutes.
-  await page.waitForSelector('[data-testid=home], [data-testid=data-view]', { timeout: 0 })
+  // A dashboard Simple Budget asked to edit (--budget-dashboard) opens straight on Dashboards.
+  await page.waitForSelector('[data-testid=home], [data-testid=data-view], [data-testid=dashboards-view]', { timeout: 0 })
   return { app, page, userData }
 }
 
