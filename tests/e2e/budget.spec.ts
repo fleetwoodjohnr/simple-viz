@@ -21,6 +21,18 @@ function filesUnder(dir: string): string[] {
   }
 }
 
+/** Reads a file, waiting while Windows still has it locked by the app that just quit (EBUSY). Any other error fails. */
+async function readWhenFree(f: string): Promise<Buffer> {
+  for (let i = 0; ; i++) {
+    try {
+      return readFileSync(f)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EBUSY' || i >= 50) throw e
+      await new Promise((r) => setTimeout(r, 200))
+    }
+  }
+}
+
 test('connect to Simple Budget, read live tables, follow its changes, lock and disconnect', async () => {
   const { app, page, userData } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
   await page.getByTestId('start-budget').click()
@@ -89,9 +101,13 @@ test('connect to Simple Budget, read live tables, follow its changes, lock and d
   expect(models).toMatchObject([{ name: 'Simple Budget', relationships: [{ left: 'transactions', leftField: 'account_id', right: 'accounts', rightField: 'id' }] }])
   expect(models[0].relationships).toHaveLength(1)
 
+  const main = app.process()
+  const exited = main.exitCode !== null ? Promise.resolve() : new Promise((r) => main.once('exit', r))
   await quit(app)
+  await exited
   // Simple Budget's rows were only ever in memory: not in the cache, the recovery copies or anything else on disk.
-  const leaks = filesUnder(userData).filter((f) => readFileSync(f).includes('Zebra Cafe'))
+  const leaks: string[] = []
+  for (const f of filesUnder(userData)) if ((await readWhenFree(f)).includes('Zebra Cafe')) leaks.push(f)
   expect(leaks).toEqual([])
 })
 
