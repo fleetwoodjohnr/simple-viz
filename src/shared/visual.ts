@@ -2,7 +2,7 @@
 // Read as a data source (one table, its columns typed as the file says); written for a chart published to Simple
 // Budget. The main process checks a file again before writing it.
 
-import type { ChartOptions, Encodings } from './charts'
+import type { ChartOptions, Encodings } from 'simple-viz-to-budget-core/types/charts'
 
 type Shape = Pick<ChartOptions, 'stack' | 'horizontal' | 'donut'>
 

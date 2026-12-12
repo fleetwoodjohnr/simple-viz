@@ -1,7 +1,7 @@
 // Conditional formatting: rules per sheet, evaluated for the cells on screen.
 import type { Node } from './engine/parser'
 import { evaluate, finalValue } from './engine/evaluate'
-import { CellError, ERR, compareScalars, isArray, type Area, type Scalar } from './engine/values'
+import { CellError, ERR, compareScalars, isArray, type Area, type Scalar } from 'simple-viz-to-budget-core/values'
 import type { Engine } from './engine/engine'
 import type { Sheet } from './model/workbook'
 import type { Style } from './model/styles'

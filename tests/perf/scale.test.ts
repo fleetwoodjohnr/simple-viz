@@ -9,10 +9,10 @@ import path from 'node:path'
 import { writeFileSync } from 'node:fs'
 import { DuckDBInstance } from '@duckdb/node-api'
 import { bootEngine, fileSource, rows, tmp } from '../integration/helpers'
-import { compileQuery } from '../../src/core/query/compile'
+import { compileQuery } from 'simple-viz-to-budget-core/query/compile'
 import { rowsToXlsx } from '../../src/core/sheets/fromRows'
 import type { Engine } from '../../src/engine/engine'
-import type { Chart, FieldRef } from '../../src/shared/charts'
+import type { Chart, FieldRef } from 'simple-viz-to-budget-core/types/charts'
 
 const SIZES = (process.env.SV_BENCH_SIZES ?? '10000,100000,1000000,10000000').split(',').map(Number)
 const engines: Engine[] = []

@@ -1,5 +1,5 @@
 // The workbook model: sheets of sparse cells, styles, defined names and tables. It holds no UI state.
-import { MAX_COLS, MAX_ROWS, type Area, type Scalar } from '../engine/values'
+import { MAX_COLS, MAX_ROWS, type Area, type Scalar } from 'simple-viz-to-budget-core/values'
 import type { Node } from '../engine/parser'
 import { StyleTable } from './styles'
 import type { CondFormat } from '../condfmt'

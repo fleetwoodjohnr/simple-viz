@@ -1,4 +1,6 @@
 import { defineConfig } from '@playwright/test'
+// Specs import app code that uses the shared core, which is TypeScript under node_modules: load it (runner and workers).
+import 'simple-viz-to-budget-core/node'
 
 export default defineConfig({
   testDir: 'tests/e2e',

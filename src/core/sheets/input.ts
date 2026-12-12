@@ -1,6 +1,6 @@
 // What a user typed into a cell → a value, or a formula, plus the number format Excel would apply automatically.
-import { CellError, ERROR_CODES, parseNumber, type Scalar } from './engine/values'
-import { parseDateTime } from './numfmt/dates'
+import { CellError, ERROR_CODES, parseNumber, type Scalar } from 'simple-viz-to-budget-core/values'
+import { parseDateTime } from 'simple-viz-to-budget-core/numfmt/dates'
 
 export interface ParsedInput {
   value?: Scalar

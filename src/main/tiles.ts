@@ -1,7 +1,7 @@
 // Background map tiles, fetched here (not in the window, whose content policy allows no network): only from the tile
 // server set in Settings (off by default), only tile coordinates, only images up to 2 MB, kept in memory for reuse.
 import { app, net } from 'electron'
-import { validTileTemplate } from '../core/charts/geo'
+import { validTileTemplate } from 'simple-viz-to-budget-core/charts/geo'
 import * as store from './store'
 
 const cache = new Map<string, { type: string; data: Uint8Array }>()

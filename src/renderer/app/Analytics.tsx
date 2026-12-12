@@ -8,9 +8,9 @@ import { useApp, toast } from '../state/store'
 import * as P from '../state/project'
 import * as E from '../state/engine'
 import { Btn, Segmented, cx, inputCls } from '../ui'
-import { readTheme } from './charts/ChartView'
-import { ANALYSES, runAnalysis, type AnalysisKind, type AnalysisResult, type AnalysisSpec, type StatChart } from '@/core/stats/analyses'
-import { isDate, isNumeric } from '@/core/query/compile'
+import { readTheme } from 'simple-viz-to-budget-core/react/ChartView'
+import { ANALYSES, runAnalysis, type AnalysisKind, type AnalysisResult, type AnalysisSpec, type StatChart } from 'simple-viz-to-budget-core/stats/analyses'
+import { isDate, isNumeric } from 'simple-viz-to-budget-core/query/compile'
 
 const run = async (sql: string) => {
   const r = await E.query(sql, { limit: 100_000 })

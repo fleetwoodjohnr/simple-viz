@@ -1,6 +1,6 @@
 // PivotTables: a pure engine from records (a header row and data rows) and a layout to a grid of cells.
-import { CellError, ERR, compareScalars, type Scalar } from './engine/values'
-import { serialToDate } from './numfmt/dates'
+import { CellError, ERR, compareScalars, type Scalar } from 'simple-viz-to-budget-core/values'
+import { serialToDate } from 'simple-viz-to-budget-core/numfmt/dates'
 
 export type Agg = 'sum' | 'count' | 'average' | 'max' | 'min' | 'product' | 'countNums' | 'stdDev' | 'stdDevP' | 'var' | 'varP'
 

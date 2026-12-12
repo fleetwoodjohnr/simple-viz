@@ -2,12 +2,12 @@
 // level of detail (FIXED / INCLUDE / EXCLUDE with Tableau's aggregation rules), table calculations, top N.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { bootEngine, expected, fileSource, fixture, rows } from './helpers'
-import { compileQuery, type QueryInput } from '../../src/core/query/compile'
-import { computedSetFormula, combinedSetFormula, setFormula } from '../../src/core/calc/compile'
-import { plugin } from '../../src/core/charts/plugins'
-import { corrWrap, cohortWrap, densityWrap } from '../../src/core/charts/more'
+import { compileQuery, type QueryInput } from 'simple-viz-to-budget-core/query/compile'
+import { computedSetFormula, combinedSetFormula, setFormula } from 'simple-viz-to-budget-core/calc/compile'
+import { plugin } from 'simple-viz-to-budget-core/charts/plugins'
+import { corrWrap, cohortWrap, densityWrap } from 'simple-viz-to-budget-core/charts/more'
 import type { Engine } from '../../src/engine/engine'
-import type { CalcField, Chart, FieldRef } from '../../src/shared/charts'
+import type { CalcField, Chart, FieldRef } from 'simple-viz-to-budget-core/types/charts'
 
 let engine: Engine
 const exp = expected()

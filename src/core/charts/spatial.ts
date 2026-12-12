@@ -2,7 +2,7 @@
 // together), KML/KMZ (Google Earth) and TopoJSON. Only areas are kept (the map fills them). Shapefiles in longitude and
 // latitude are read as they are; ones in Web Mercator or Transverse Mercator (UTM and most national grids) are
 // converted using their .prj; other projections are refused with the reason.
-import type { FeatureCollection } from './geo'
+import type { FeatureCollection } from 'simple-viz-to-budget-core/charts/geo'
 import { readZip } from '../sheets/formats/zip'
 import { parseXml, deep, kid, kids } from '../sheets/formats/xml'
 

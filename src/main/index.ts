@@ -1,4 +1,4 @@
-import { isSafeExternalUrl } from '../shared/urls'
+import { isSafeExternalUrl } from 'simple-viz-to-budget-core/urls'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron'
 import { promises as fs, existsSync } from 'node:fs'
 import path from 'node:path'
@@ -16,7 +16,7 @@ import { checkForUpdates, installIfRequested, scheduleUpdateCheck } from './upda
 import { sendToVault } from './vault'
 import { parseVisual } from '../shared/visual'
 import { fetchTile, clearTiles } from './tiles'
-import { validTileTemplate } from '../core/charts/geo'
+import { validTileTemplate } from 'simple-viz-to-budget-core/charts/geo'
 import icon from '../../resources/icon.png?asset'
 
 const isMac = process.platform === 'darwin'

@@ -22,7 +22,7 @@ import {
   type RefValue,
   type Scalar,
   type Value
-} from './values'
+} from 'simple-viz-to-budget-core/values'
 import type { Workbook } from '../model/workbook'
 
 export interface EvalContext {

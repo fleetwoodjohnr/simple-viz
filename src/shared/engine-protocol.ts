@@ -2,12 +2,9 @@
 // The renderer's port carries only RendererRequest; sources, paths and credentials arrive from main alone.
 
 import type { DbKind, FileFormat, RemoteOptions } from './project'
+import type { ColumnInfo, RelationInfo } from 'simple-viz-to-budget-core/types/engine'
+export type { ColumnInfo, RelationInfo } from 'simple-viz-to-budget-core/types/engine'
 
-export interface ColumnInfo {
-  name: string
-  /** DuckDB type name: INTEGER, DOUBLE, VARCHAR, DATE, TIMESTAMP, DECIMAL(18,2)… */
-  type: string
-}
 
 /** A rectangular slice of a result. Values are JSON-safe: numbers, strings (also dates and big integers), booleans, null. */
 export interface ResultPage {
@@ -23,13 +20,6 @@ export interface QueryResult extends ResultPage {
   ms: number
 }
 
-export interface RelationInfo {
-  name: string
-  kind: 'extract' | 'live' | 'dataset'
-  columns: ColumnInfo[]
-  /** Source id (extracts and live tables). */
-  source?: string
-}
 
 export type RendererRequest =
   | { op: 'query'; sql: string; params?: Record<string, string | number | boolean | null>; /** keep the result for paging */ keep?: boolean; limit?: number }

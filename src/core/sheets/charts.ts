@@ -1,5 +1,5 @@
 // Charts: a sheet's charts (type, series as references, layout) and the data they plot.
-import type { Area, Scalar } from './engine/values'
+import type { Area, Scalar } from 'simple-viz-to-budget-core/values'
 
 export type ChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'doughnut' | 'scatter'
 

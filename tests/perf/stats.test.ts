@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DuckDBInstance } from '@duckdb/node-api'
 import { bootEngine, fileSource, rows, tmp } from '../integration/helpers'
-import { runAnalysis } from '../../src/core/stats/analyses'
+import { runAnalysis } from 'simple-viz-to-budget-core/stats/analyses'
 import type { Engine } from '../../src/engine/engine'
 
 const N = Number(process.env.SV_BENCH_ROWS ?? 10_000_000)

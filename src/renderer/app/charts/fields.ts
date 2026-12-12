@@ -1,9 +1,9 @@
 // The fields a chart can use: dataset columns and calculated fields, with their default role and aggregation.
 
-import type { Agg, CalcField, DateGrain, FieldRef } from '@/shared/charts'
+import type { Agg, CalcField, DateGrain, FieldRef } from 'simple-viz-to-budget-core/types/charts'
 import type { ColumnInfo } from '@/shared/engine-protocol'
-import { compileCalc } from '@/core/calc/compile'
-import { isDate, isNumeric } from '@/core/query/compile'
+import { compileCalc } from 'simple-viz-to-budget-core/calc/compile'
+import { isDate, isNumeric } from 'simple-viz-to-budget-core/query/compile'
 
 export interface FieldDef {
   name: string

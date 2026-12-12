@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+/* The shared dashboard runtime's classes (Tailwind doesn't look in node_modules by itself). */
+@source '../../node_modules/simple-viz-to-budget-core/src/react';
 
 @custom-variant dark (&:where(.dark, .dark *));
 

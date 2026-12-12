@@ -1,8 +1,8 @@
 // PivotTables in SpreadsheetML: pivotTableDefinition and pivotCacheDefinition parts.
 import type { Agg, PivotConfig, PivotTable, PivotValue } from '../../pivot'
 import { emptyPivot, newPivotId } from '../../pivot'
-import type { Scalar } from '../../engine/values'
-import { CellError } from '../../engine/values'
+import type { Scalar } from 'simple-viz-to-budget-core/values'
+import { CellError } from 'simple-viz-to-budget-core/values'
 import { areaName, parseArea, quoteSheet } from '../../refs'
 import { esc } from '../opc'
 import { attr, elements, kid, kids, numAttr, parseXml, type El } from '../xml'

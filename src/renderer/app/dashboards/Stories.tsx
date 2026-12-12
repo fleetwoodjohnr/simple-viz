@@ -9,8 +9,8 @@ import * as P from '../../state/project'
 import { Btn, IconBtn, cx, inputCls } from '../../ui'
 import { newId } from '@/core/project/sviz'
 import type { Story } from '@/shared/project'
-import { useDash, setDash, getDash, NO_SELECTIONS } from './runtime'
-import { Canvas } from './DashboardsView'
+import { useDash, setDash, getDash, NO_SELECTIONS } from 'simple-viz-to-budget-core/react/store'
+import { Canvas } from 'simple-viz-to-budget-core/react/Canvas'
 
 const NO_STORIES: Story[] = []
 const editStory = (id: string, fn: (s: Story) => Story) => P.edit((p) => ({ ...p, stories: (p.stories ?? []).map((s) => (s.id === id ? fn(s) : s)) }))

@@ -5,7 +5,7 @@
 // Formulas are always in the en-US invariant form OOXML uses: `,` between arguments, `.` as the decimal point.
 
 import { colIndex, colName, quoteSheet } from '../refs'
-import { ERROR_CODES, MAX_COLS, MAX_ROWS, numberToText, type ErrorCode } from './values'
+import { ERROR_CODES, MAX_COLS, MAX_ROWS, numberToText, type ErrorCode } from 'simple-viz-to-budget-core/values'
 
 export type BinOp = '+' | '-' | '*' | '/' | '^' | '&' | '=' | '<>' | '<' | '>' | '<=' | '>=' | ':' | ' ' | ','
 

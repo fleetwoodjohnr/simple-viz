@@ -1,15 +1,15 @@
 // Charts published for Simple Budget (.svisual, docs/SIMPLE_VISUAL_FORMAT.md): run again and written a moment after
 // their data or the project changes, and charts made from a file Simple Budget published.
 
-import { plugin } from '@/core/charts/plugins'
+import { plugin } from 'simple-viz-to-budget-core/charts/plugins'
 import { newId } from '@/core/project/sviz'
-import type { Chart } from '@/shared/charts'
+import type { Chart } from 'simple-viz-to-budget-core/types/charts'
 import { isBudgetSource } from '@/shared/project'
 import { parseVisual, toVisual, vizChart, vizEncodings, type ResultColumn } from '@/shared/visual'
 import { get, set, toast, useApp } from '../../state/store'
 import * as E from '../../state/engine'
 import * as P from '../../state/project'
-import { compileChart } from './ChartView'
+import { compileChart } from 'simple-viz-to-budget-core/react/ChartView'
 
 const MAX_ROWS = 10_000
 const NUMERIC = /^(TINYINT|SMALLINT|INTEGER|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|FLOAT|DOUBLE|DECIMAL|REAL)/

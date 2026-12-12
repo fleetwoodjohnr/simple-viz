@@ -8,7 +8,7 @@ import { KEY_SHEET, cellKey, fromKey } from '../refs'
 import type { Cell, Formula, Workbook } from '../model/workbook'
 import { evaluate, finalValue, getFunction, pick, type EvalContext } from './evaluate'
 import { parseFormula, refCorner, walk, type Node } from './parser'
-import { ERR, MAX_COLS, MAX_ROWS, isArray, isError, type Area, type ArrayValue, type Scalar } from './values'
+import { ERR, MAX_COLS, MAX_ROWS, isArray, isError, type Area, type ArrayValue, type Scalar } from 'simple-viz-to-budget-core/values'
 import { isKnownExcelFunction } from './catalog'
 
 interface Registration {

@@ -2,7 +2,7 @@
 import { Workbook } from '../model/workbook'
 import { parseInput } from '../input'
 import { parseFormula } from '../engine/parser'
-import { formatValue } from '../numfmt/format'
+import { formatValue } from 'simple-viz-to-budget-core/numfmt/format'
 import { Warnings, type ExportResult, type ImportResult } from './types'
 
 /** Decode bytes: BOMs, then UTF-8, falling back to Windows-1252 for files from older Excel versions. */

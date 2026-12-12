@@ -1,7 +1,7 @@
 // AutoFilter: criteria per column of a range (a sheet's AutoFilter or a table's), and which rows they hide.
-import { CellError, type Area, type Scalar } from './engine/values'
+import { CellError, type Area, type Scalar } from 'simple-viz-to-budget-core/values'
 import type { Sheet, Workbook } from './model/workbook'
-import { formatValue } from './numfmt/format'
+import { formatValue } from 'simple-viz-to-budget-core/numfmt/format'
 
 export type FilterOp = 'equal' | 'notEqual' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual'
 

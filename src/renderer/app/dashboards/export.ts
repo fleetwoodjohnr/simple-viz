@@ -3,9 +3,9 @@
 // (the app's styles inline, charts as images, no scripts).
 
 import { toast } from '../../state/store'
-import { setDash, getDash } from './runtime'
-import type { Dashboard } from '@/shared/dashboards'
-import { esc } from '@/core/charts/data'
+import { setDash, getDash } from 'simple-viz-to-budget-core/react/store'
+import type { Dashboard } from 'simple-viz-to-budget-core/types/dashboards'
+import { esc } from 'simple-viz-to-budget-core/charts/data'
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r(null)))
 

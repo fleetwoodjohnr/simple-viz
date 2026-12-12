@@ -7,10 +7,10 @@ import { useApp, toast } from '../../state/store'
 import * as P from '../../state/project'
 import * as E from '../../state/engine'
 import { Btn, Field, Modal, cx, inputCls } from '../../ui'
-import { compileCalc, CalcError } from '@/core/calc/compile'
-import { compileChart, modelColumns } from './ChartView'
+import { compileCalc, CalcError } from 'simple-viz-to-budget-core/calc/compile'
+import { compileChart, modelColumns } from 'simple-viz-to-budget-core/react/ChartView'
 import { newId } from '@/core/project/sviz'
-import { emptyEncodings, type CalcField } from '@/shared/charts'
+import { emptyEncodings, type CalcField } from 'simple-viz-to-budget-core/types/charts'
 
 const REFERENCE: [string, string, string][] = [
   ['Logic', 'IF [x] > 0 THEN … ELSEIF … ELSE … END', 'IF THEN  END'],

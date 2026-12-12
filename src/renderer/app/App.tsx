@@ -14,8 +14,9 @@ import { ChartBuilder } from './charts/ChartBuilder'
 import { DashboardsView } from './dashboards/DashboardsView'
 import { Analytics } from './Analytics'
 import { Dialogs } from './Dialogs'
-import { getDash } from './dashboards/runtime'
+import { getDash } from 'simple-viz-to-budget-core/react/store'
 import { TooltipProvider } from '../ui'
+import { VizRuntime } from './runtime'
 
 async function boot() {
   const api = window.simpleViz
@@ -161,6 +162,7 @@ export function App() {
   if (!ready) return <div className="h-full bg-bg" />
   return (
     <TooltipProvider>
+      <VizRuntime>
       <div className="flex h-full flex-col">
         <TitleBar />
         <div className="flex min-h-0 flex-1">
@@ -173,6 +175,7 @@ export function App() {
         <Toasts />
         <DropOverlay />
       </div>
+      </VizRuntime>
     </TooltipProvider>
   )
 }

@@ -4,11 +4,11 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import path from 'node:path'
 import { DuckDBInstance } from '@duckdb/node-api'
 import { bootEngine, rows, tmp } from './helpers'
-import { compileModelQuery, modelProblems, suggestRelationships } from '../../src/core/query/model'
-import { computedSetFormula } from '../../src/core/calc/compile'
+import { compileModelQuery, modelProblems, suggestRelationships } from 'simple-viz-to-budget-core/query/model'
+import { computedSetFormula } from 'simple-viz-to-budget-core/calc/compile'
 import type { Engine } from '../../src/engine/engine'
 import type { Model } from '../../src/shared/project'
-import type { Chart } from '../../src/shared/charts'
+import type { Chart } from 'simple-viz-to-budget-core/types/charts'
 
 let engine: Engine
 const model: Model = {

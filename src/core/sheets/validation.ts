@@ -1,10 +1,10 @@
 // Data validation: which values a cell accepts, the dropdown list, and the messages Excel shows.
 import type { Node } from './engine/parser'
 import { evaluate, finalValue } from './engine/evaluate'
-import { CellError, ERR, compareScalars, isArray, numberToText, type Area, type Scalar, type Value } from './engine/values'
+import { CellError, ERR, compareScalars, isArray, numberToText, type Area, type Scalar, type Value } from 'simple-viz-to-budget-core/values'
 import type { Engine } from './engine/engine'
 import type { Sheet } from './model/workbook'
-import { formatValue } from './numfmt/format'
+import { formatValue } from 'simple-viz-to-budget-core/numfmt/format'
 
 export type DvType = 'none' | 'whole' | 'decimal' | 'list' | 'date' | 'time' | 'textLength' | 'custom'
 export type DvOperator = 'between' | 'notBetween' | 'equal' | 'notEqual' | 'lessThan' | 'lessThanOrEqual' | 'greaterThan' | 'greaterThanOrEqual'

@@ -1,5 +1,5 @@
 // A1 notation helpers. Rows and columns are 0-based everywhere inside the app.
-import { MAX_COLS, MAX_ROWS, type Area } from './engine/values'
+import { MAX_COLS, MAX_ROWS, type Area } from 'simple-viz-to-budget-core/values'
 
 export function colName(c: number): string {
   let s = ''

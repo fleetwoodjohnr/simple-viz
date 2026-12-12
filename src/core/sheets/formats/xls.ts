@@ -2,7 +2,7 @@
 // other formats: every sheet's cell values with their number formats (so dates are dates). Formulas keep their cached
 // results. Macros live in a separate storage that is never read; encrypted and pre-97 (BIFF5) files are refused.
 import { Workbook } from '../model/workbook'
-import { CellError } from '../engine/values'
+import { CellError } from 'simple-viz-to-budget-core/values'
 import { Warnings, type ImportResult } from './types'
 
 const MAX_BYTES = 512 * 1024 * 1024

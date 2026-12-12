@@ -7,31 +7,18 @@ import { useApp } from '../../state/store'
 import * as E from '../../state/engine'
 import { Btn, Field, Modal, Segmented, Switch, cx, inputCls } from '../../ui'
 import { updateChart } from './ChartBuilder'
-import { compileQuery, isDate, isNumeric, AGG_LABEL } from '@/core/query/compile'
+import { compileQuery, isDate, isNumeric, AGG_LABEL } from 'simple-viz-to-budget-core/query/compile'
 import { newId } from '@/core/project/sviz'
-import { emptyEncodings, type Agg, type Chart, type ChartFilter } from '@/shared/charts'
+import { emptyEncodings, type Agg, type Chart, type ChartFilter } from 'simple-viz-to-budget-core/types/charts'
 import type { FieldDef } from './fields'
+import { distinctValues as coreDistinct } from 'simple-viz-to-budget-core/react/Tile'
+import { vizRuntime } from '../runtime'
 
 type Value = string | number | boolean | null
 type Mode = 'values' | 'range' | 'relative' | 'contains' | 'top'
 
-/** Distinct values of a field in a relation (with calculated fields), most frequent first beyond 1,000. */
-export async function distinctValues(dataset: string, field: string): Promise<{ value: Value; n: number }[]> {
-  const s = useApp.getState()
-  const model = s.project?.models.find((m) => m.name.toLowerCase() === dataset.toLowerCase())
-  if (model) {
-    // A model field (table.column): its values come from its own table.
-    const dot = field.indexOf('.')
-    const q = (x: string) => `"${x.replace(/"/g, '""')}"`
-    const r = await E.query(`SELECT ${q(field.slice(dot + 1))}, count(*) FROM ${q(field.slice(0, dot))} GROUP BY 1 ORDER BY 2 DESC LIMIT 1000`, { limit: 1000 })
-    return r.rows.map(([value, n]) => ({ value, n: Number(n) })).sort((a, b) => String(a.value).localeCompare(String(b.value), undefined, { numeric: true }))
-  }
-  const rel = s.relations.find((r) => r.name.toLowerCase() === dataset.toLowerCase())
-  if (!rel) return []
-  const q = compileQuery({ chart: { dataset, type: 'table', enc: { ...emptyEncodings(), x: [{ field }], y: [{ field, agg: 'count' }] }, filters: [], options: {} }, columns: rel.columns, calcs: s.project?.calcs.filter((c) => c.dataset.toLowerCase() === dataset.toLowerCase()) ?? [], params: s.project?.params })
-  const r = await E.query(`SELECT d0, m0 FROM (${q.sql.replace(/\nLIMIT \d+$/, '')}) ORDER BY m0 DESC LIMIT 1000`, { limit: 1000 })
-  return r.rows.map(([value, n]) => ({ value, n: Number(n) })).sort((a, b) => String(a.value).localeCompare(String(b.value), undefined, { numeric: true }))
-}
+/** Distinct values of a field in a relation or model (with calculated fields), most frequent first beyond 1,000. */
+export const distinctValues = (dataset: string, field: string) => coreDistinct(vizRuntime(), dataset, field)
 
 export function FilterDialog({ chart, field, filterId, measure, fields, onClose }: { chart: Chart; field: string; filterId?: string; measure?: boolean; fields: FieldDef[]; onClose: () => void }) {
   const existing = chart.filters.find((f) => f.id === filterId)

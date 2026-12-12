@@ -1,5 +1,5 @@
 // Printing: page setup (Excel's model) and pagination of a sheet into pages of rows × columns.
-import type { Area } from './engine/values'
+import type { Area } from 'simple-viz-to-budget-core/values'
 import type { Sheet } from './model/workbook'
 
 export interface PageSetup {

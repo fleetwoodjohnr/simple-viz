@@ -2,8 +2,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { bootEngine, fileSource, fixture } from './helpers'
-import { runAnalysis, etsFilter, etsForecast, etsFit, type AnalysisResult, type Run } from '../../src/core/stats/analyses'
-import { arimaLoglik, arimaFit, arimaForecast, arimaAuto, arimaName, expand, difference, kpss, type ArimaFit } from '../../src/core/stats/arima'
+import { runAnalysis, etsFilter, etsForecast, etsFit, type AnalysisResult, type Run } from 'simple-viz-to-budget-core/stats/analyses'
+import { arimaLoglik, arimaFit, arimaForecast, arimaAuto, arimaName, expand, difference, kpss, type ArimaFit } from 'simple-viz-to-budget-core/stats/arima'
 import type { Engine } from '../../src/engine/engine'
 
 const ref = JSON.parse(readFileSync(fixture('stats-ref.json'), 'utf8'))

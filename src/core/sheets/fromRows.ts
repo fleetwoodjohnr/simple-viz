@@ -1,7 +1,7 @@
 // Query results → an XLSX workbook (Simple Viz's Excel export), through Simple Cell's writer.
 import { Workbook } from './model/workbook'
 import { writeXlsx } from './formats/xlsx/write'
-import { dateSerial } from './numfmt/dates'
+import { dateSerial } from 'simple-viz-to-budget-core/numfmt/dates'
 
 type Value = string | number | boolean | null
 

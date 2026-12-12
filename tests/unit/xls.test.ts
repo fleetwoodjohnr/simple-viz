@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { importXls, importBiff, readCfb } from '../../src/core/sheets/formats/xls'
 import { tableRows, readWorkbook } from '../../src/core/sheets/rows'
-import { CellError } from '../../src/core/sheets/engine/values'
+import { CellError } from 'simple-viz-to-budget-core/values'
 
 const fx = (n: string) => path.resolve('tests/fixtures', n)
 const ref = JSON.parse(readFileSync(fx('Sales.xls.json'), 'utf8')) as Record<string, { hidden: boolean; rows: unknown[][] }>

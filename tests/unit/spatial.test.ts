@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { spatialToGeoJson } from '@/core/charts/spatial'
-import { checkGeoJson, type FeatureCollection } from '@/core/charts/geo'
+import { checkGeoJson, type FeatureCollection } from 'simple-viz-to-budget-core/charts/geo'
 
 const dir = path.resolve(__dirname, '../fixtures/spatial')
 const file = (n: string) => ({ [n]: new Uint8Array(readFileSync(path.join(dir, n))) })

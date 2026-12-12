@@ -2,7 +2,7 @@
 // the other formats: every worksheet's cell values with their number formats (so dates are dates). Formulas keep
 // their cached results. The macro part (vbaProject.bin) is never read.
 import { Workbook } from '../model/workbook'
-import { CellError } from '../engine/values'
+import { CellError } from 'simple-viz-to-budget-core/values'
 import { readZip } from './zip'
 import { parseRels, resolveTarget } from './opc'
 import { BUILTIN, ERRORS, rk } from './xls'

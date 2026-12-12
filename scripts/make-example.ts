@@ -4,8 +4,8 @@
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_REFRESH, PROJECT_SCHEMA_VERSION, type Project } from '../src/shared/project'
-import type { Chart, FieldRef } from '../src/shared/charts'
-import type { DashItem } from '../src/shared/dashboards'
+import type { Chart, FieldRef } from 'simple-viz-to-budget-core/types/charts'
+import type { DashItem } from 'simple-viz-to-budget-core/types/dashboards'
 
 const root = path.resolve(import.meta.dirname, '..')
 const out = path.join(root, 'resources', 'examples')

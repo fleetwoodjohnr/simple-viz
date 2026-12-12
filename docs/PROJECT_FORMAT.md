@@ -14,7 +14,7 @@ keychain under the source's id, and a project from someone else asks for them ag
 ## project.json
 
 The schema is `Project` in [`src/shared/project.ts`](../src/shared/project.ts) (charts and calculations in
-`src/shared/charts.ts`, dashboards in `src/shared/dashboards.ts`):
+`types/charts.ts` in the shared core simple-viz-to-budget-core, dashboards in its `types/dashboards.ts`):
 
 | Field | |
 |---|---|

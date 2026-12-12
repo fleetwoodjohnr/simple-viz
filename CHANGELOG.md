@@ -10,6 +10,10 @@
   reconnect…** to get it back. The data stays in memory: never in the project, its cache, a portable copy or a
   `.svisual` file. Protocol: [docs/SIMPLE_SUITE_LINK.md](docs/SIMPLE_SUITE_LINK.md). Needs Simple Budget 0.4.0.
 
+- **One engine with Simple Budget.** Charts, calculations, the SQL gate and the dashboard canvas now come from the
+  shared core, simple-viz-to-budget-core, which Simple Budget uses too: a dashboard computes and draws the same in
+  both apps.
+
 ## 0.3.0 — 2026-12-11
 
 - **Charts shared with Simple Budget, both ways.** Add → **Chart from Simple Budget** (also in the File menu and

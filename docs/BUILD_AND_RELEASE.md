@@ -7,6 +7,9 @@ push. On CI a failed end-to-end test is retried twice; one that passes on a retr
 ## Requirements
 
 - **Node 24** and npm. The Electron 45 runtime bundles its own Node.
+- **The shared core,** [simple-viz-to-budget-core](https://github.com/fleetwoodjohnr/simple-viz-to-budget-core) (the
+  chart, calculation and dashboard engine Simple Budget also uses), checked out next to `simple-office/`. npm installs
+  a copy of it (`.npmrc`: `install-links`), so after changing the core run `npm install` here again.
 - `npm ci` runs `postinstall`, which downloads this platform's DuckDB extensions (postgres, sqlite, mysql, httpfs,
   azure) into `resources/duckdb-ext/<os>-<arch>/` and checks each against `scripts/duckdb-extensions.lock.json`.
   They are bundled with the app; nothing is downloaded at run time.

@@ -6,7 +6,7 @@ import { useApp, toast } from '../../state/store'
 import * as P from '../../state/project'
 import { Btn, Modal, cx, inputCls } from '../../ui'
 import { newId } from '@/core/project/sviz'
-import { coerceParam, type Parameter } from '@/shared/charts'
+import { coerceParam, type Parameter } from 'simple-viz-to-budget-core/types/charts'
 
 const NO_PARAMS: Parameter[] = []
 

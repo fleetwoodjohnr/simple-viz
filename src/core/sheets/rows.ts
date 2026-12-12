@@ -2,9 +2,9 @@
 // Simple Cell, see README.md). Values are the ones saved in the file: nothing is recalculated and no macro ever runs.
 
 import { Workbook, type Sheet } from './model/workbook'
-import { CellError, type Area, type Scalar } from './engine/values'
-import { isDateFormat, formatValue } from './numfmt/format'
-import { serialToDate, timeParts } from './numfmt/dates'
+import { CellError, type Area, type Scalar } from 'simple-viz-to-budget-core/values'
+import { isDateFormat, formatValue } from 'simple-viz-to-budget-core/numfmt/format'
+import { serialToDate, timeParts } from 'simple-viz-to-budget-core/numfmt/dates'
 import { colName, parseArea } from './refs'
 import { readXlsx } from './formats/xlsx/read'
 import { readOds } from './formats/ods/read'

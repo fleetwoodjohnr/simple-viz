@@ -22,7 +22,7 @@ open), so project SQL is treated as untrusted.
    `allowed_directories` (the cache), `enable_external_access = false` and `lock_configuration = true`. After that,
    DuckDB itself refuses to read or write any other file, load extensions, attach databases or change settings.
    Adding a source starts a new engine instance.
-4. **The SQL gate** (`Engine.gate`, `src/core/sql/ast.ts`). Every user and project SQL string — editor queries, dataset
+4. **The SQL gate** (`Engine.gate`, `sql/ast.ts` in the shared core, simple-viz-to-budget-core). Every user and project SQL string — editor queries, dataset
    definitions, chart queries — must be exactly one statement of type SELECT, and its syntax tree (DuckDB's
    `json_serialize_sql`) may reference only the project's own relations and CTEs, and only the table functions `range`,
    `generate_series` and `unnest`. File paths in `FROM`, `read_csv()`, `query()`, `postgres_scan()`, `duckdb_*()`,
