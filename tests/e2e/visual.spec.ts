@@ -13,7 +13,7 @@ test('links made before .svisual was retired keep working; no new one is offered
   const from = path.join(dir, 'Spending.svisual')
   copyFileSync(fixture('svisual/ok-budget.svisual'), from)
   const out = path.join(dir, 'Spending for Budget.svisual')
-  const { app, page } = await launch()
+  const { app, page, userData } = await launch()
 
   await page.getByTestId('new-project').click()
   await page.getByTestId('add-data').click()
@@ -66,6 +66,19 @@ test('links made before .svisual was retired keep working; no new one is offered
   await expect(page.getByText('No longer published for Simple Budget')).toBeVisible()
   await page.getByRole('button', { name: 'Export' }).click()
   await expect(page.getByTestId('publish-budget')).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
+  // A project saved before 0.4.0 with such a source opens again: the file is still read, and says what replaces it.
+  const project = path.join(dir, 'Linked before.sviz')
+  await stubDialogs(app, { save: project })
+  await page.evaluate(() => (window as any).__sv.runCommand('file.save'))
+  await expect.poll(() => existsSync(project)).toBe(true)
   await quit(app)
+  const again = await launch({ userData })
+  await stubDialogs(again.app, { open: [project] })
+  await again.page.evaluate(() => (window as any).__sv.runCommand('file.open'))
+  await again.page.evaluate(() => (window as any).__sv.runCommand('nav.data'))
+  await expect(again.page.getByTestId('relation-spending')).toContainText('cols', { timeout: 20_000 })
+  await expect(again.page.getByTestId('visual-retired')).toBeVisible()
+  await quit(again.app)
 })
