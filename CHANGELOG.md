@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 — 2026-12-12
 
 - **Simple Budget, live.** Home and Add → **Simple Budget** connect to Simple Budget on this computer: Simple Budget
   asks you to allow it, then you pick tables (transactions, pending transactions, accounts with posted, available,
