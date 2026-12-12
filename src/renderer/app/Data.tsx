@@ -72,9 +72,6 @@ export function DataView() {
                 <MenuItem icon={<Wallet />} onSelect={() => set({ dialog: { kind: 'connect-budget' } })} data-testid="add-budget">
                   Simple Budget (live)
                 </MenuItem>
-                <MenuItem icon={<FileSpreadsheet />} onSelect={() => runCommand('data.addVisual')} data-testid="add-visual">
-                  Chart from Simple Budget (.svisual)
-                </MenuItem>
                 <MenuItem icon={<Globe2 />} onSelect={() => runCommand('data.remote')} data-testid="add-remote">
                   File on the web or in cloud storage (S3, Azure)
                 </MenuItem>
@@ -164,6 +161,15 @@ export function DataView() {
                     {st?.state === 'checking' ? <RefreshCw className="size-3.5 animate-spin text-text-3" /> : st?.state === 'error' ? <AlertTriangle className="size-3.5 text-danger" aria-label="Refresh failed" /> : null}
                     <SourceMenu s={s} />
                   </div>
+                  {s.kind === 'file' && s.format === 'visual' && (
+                    // .svisual links are retired (docs/SIMPLE_VISUAL_FORMAT.md): this one keeps refreshing.
+                    <p className="ml-7 mb-1 text-[11.5px] leading-snug text-text-3" data-testid="visual-retired">
+                      A chart file from Simple Budget.{' '}
+                      <button type="button" className="font-medium text-accent-ink hover:underline" onClick={() => set({ dialog: { kind: 'connect-budget' } })}>
+                        Read your budget live instead
+                      </button>
+                    </p>
+                  )}
                   {expanded && (
                     <ul className="ml-6 border-l border-border pl-1.5">
                       {s.tables.map((t) => {

@@ -1,13 +1,14 @@
-// Charts shared with Simple Budget through .svisual files (docs/SIMPLE_VISUAL_FORMAT.md): a file Simple Budget
-// published becomes a source and a chart; a chart published here is written, kept up to date, and written only where
-// the user picked.
+// Charts shared with Simple Budget through .svisual files (docs/SIMPLE_VISUAL_FORMAT.md) are retired: nothing
+// offers a new one, and links made before keep working. A file Simple Budget published stays a source that refreshes
+// when the file changes; a chart published here stays written, kept up to date, only where the user picked, and can
+// be stopped.
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { test, expect, launch, quit, stubDialogs, fixture, tempDir } from './helpers'
 
 const read = (p: string) => JSON.parse(readFileSync(p, 'utf8'))
 
-test('add a chart from Simple Budget, publish one back, and keep it up to date', async () => {
+test('links made before .svisual was retired keep working; no new one is offered', async () => {
   const dir = tempDir()
   const from = path.join(dir, 'Spending.svisual')
   copyFileSync(fixture('svisual/ok-budget.svisual'), from)
@@ -15,33 +16,56 @@ test('add a chart from Simple Budget, publish one back, and keep it up to date',
   const { app, page } = await launch()
 
   await page.getByTestId('new-project').click()
+  await page.getByTestId('add-data').click()
+  await expect(page.getByTestId('add-file')).toBeVisible()
+  await expect(page.getByTestId('add-visual')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // The links, made as before: the file picked as a source (the dialog no longer lists .svisual files), and a chart
+  // published to a file picked in the save dialog (the only kind of path the window may write).
   await stubDialogs(app, { open: [from], save: out })
   await page.getByTestId('add-data').click()
-  await page.getByTestId('add-visual').click()
-  // A chart drawn the way the file says (a stacked bar of spending by month and category).
-  await expect(page.getByTestId('chart-name')).toHaveValue('Spending by month')
-  await expect(page.getByTestId('chart-canvas').getByTestId('echart')).toBeVisible({ timeout: 20_000 })
-
-  await page.getByRole('button', { name: 'Export' }).click()
-  await page.getByTestId('publish-budget').click()
-  await expect(page.getByRole('heading', { name: 'Published for Simple Budget' })).toBeVisible()
-  await page.getByRole('button', { name: 'OK' }).click()
-  await expect.poll(() => existsSync(out)).toBe(true)
-  const v = read(out)
-  expect([v.format, v.version, v.chart, v.source.app]).toEqual(['simple-visual', 1, 'stacked-bar', 'Simple Viz'])
-  expect(v.columns.map((c: { name: string; role: string }) => [c.name, c.role]).slice(0, 2)).toEqual([['Month', 'dimension'], ['Category', 'dimension']])
-  expect(v.columns.slice(2).map((c: { role: string }) => c.role)).toEqual(['measure', 'measure'])
-  if (process.platform !== 'win32') expect(statSync(out).mode & 0o777).toBe(0o600)
+  await page.getByTestId('add-file').click()
+  await expect(page.getByTestId('relation-spending')).toContainText('cols', { timeout: 20_000 })
+  await page.evaluate(
+    async ([from, out]) => {
+      const sv = (window as any).__sv
+      const src = sv.get().project.sources.find((s: { path?: string }) => s.path === from)
+      const target = await (window as any).simpleViz.visualPickTarget('Spending for Budget')
+      if (target !== out) throw new Error(`picked ${target}`)
+      const chart = { id: 'linked', name: 'Spending by month', dataset: src.tables[0].alias, type: 'bar', enc: { x: [{ field: 'Month' }], y: [{ field: 'Spending', agg: 'sum' }], color: { field: 'Category' }, detail: [], tooltip: [] }, filters: [], options: { stack: 'stacked' }, publish: { path: out }, updatedAt: Date.now() }
+      sv.P.edit((p: any) => ({ ...p, charts: [...p.charts, chart] }))
+    },
+    [from, out]
+  )
+  await expect(page.getByTestId('visual-retired')).toBeVisible()
 
   // Simple Budget writes new numbers: the source refreshes and the published file follows.
   writeFileSync(from, readFileSync(from, 'utf8').replace('412.35', '1000'))
-  await expect.poll(() => JSON.stringify(read(out).rows), { timeout: 30_000 }).toContain('"Groceries",1000,')
+  await expect.poll(() => existsSync(out) && JSON.stringify(read(out).rows), { timeout: 30_000 }).toContain('1000')
+  const v = read(out)
+  expect([v.format, v.version, v.source.app]).toEqual(['simple-visual', 1, 'Simple Viz'])
+  if (process.platform !== 'win32') expect(statSync(out).mode & 0o777).toBe(0o600)
 
   // The window can't write a chart file anywhere the user didn't pick.
   const elsewhere = path.join(dir, 'elsewhere.svisual')
   const refused = await page.evaluate((p) => window.simpleViz.visualWrite(p, '{}').then(() => 'written', (e: Error) => e.message), elsewhere)
   expect(refused).toMatch(/Publish for Simple Budget again/)
   expect(existsSync(elsewhere)).toBe(false)
+
+  // The chart's Export menu only stops it, and says what replaces it.
+  await page.evaluate(() => (window as any).__sv.runCommand('nav.charts'))
+  await page.getByText('Spending by month').first().click()
+  await page.getByRole('button', { name: 'Export' }).click()
+  await expect(page.getByTestId('publish-budget')).toHaveText('Stop publishing for Simple Budget')
+  await page.getByTestId('publish-budget-live').click()
+  await expect(page.getByRole('dialog').getByText(/Publish to Simple Budget…/)).toBeVisible()
+  await page.getByRole('button', { name: 'OK' }).click()
+  await page.getByRole('button', { name: 'Export' }).click()
+  await page.getByTestId('publish-budget').click()
+  await expect(page.getByText('No longer published for Simple Budget')).toBeVisible()
+  await page.getByRole('button', { name: 'Export' }).click()
+  await expect(page.getByTestId('publish-budget')).toHaveCount(0)
 
   await quit(app)
 })

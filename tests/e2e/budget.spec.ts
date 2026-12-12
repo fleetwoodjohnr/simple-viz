@@ -1,9 +1,9 @@
 // Simple Budget as a live source (docs/SIMPLE_SUITE_LINK.md), against a stand-in that speaks Simple Budget's side of
 // the link: connect from Home, pick tables, see them; a change in Simple Budget reloads only that table; locking and
 // revoking show why the data is gone; nothing from Simple Budget lands in the project, a saved file or the cache.
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { test, expect, launch, quit } from './helpers'
+import { test, expect, launch, quit, stubDialogs, tempDir } from './helpers'
 import { FakeBudget } from './fake-budget'
 
 let budget: FakeBudget
@@ -177,5 +177,22 @@ test('Simple Budget’s “Edit in Simple Viz” opens its dashboard', async () 
   const second = await launch({ userData, env: { SIMPLE_SUITE_DIR: budget.dir }, args: ['--budget-dashboard=dash-from-budget'] })
   await expect.poll(() => second.page.evaluate(() => (window as any).__sv.get().project?.title)).toBe('Bills')
   await expect.poll(() => second.page.evaluate(() => (window as any).__sv.get().workspace)).toBe('dashboards')
+  await quit(second.app)
+})
+
+test('a dashboard file (.simpleviz) opens with Simple Budget’s data, as a new dashboard there', async () => {
+  const file = path.join(tempDir(), 'Bills.simpleviz')
+  writeFileSync(file, JSON.stringify({ format: 'simple-viz-dashboard', schemaVersion: 1, id: 'dash-in-a-file', revision: 4, name: 'Bills', createdAt: 1, updatedAt: 1, app: { name: 'Simple Budget', version: '0.4.0' }, engine: { version: '1.0.0', requires: '1.0.0' }, home: 'd1', dashboards: [{ id: 'd1', name: 'Bills', size: { mode: 'fit', w: 1200, h: 800 }, items: [], actions: [], updatedAt: 1 }], charts: [], calcs: [], params: [], hierarchies: [], datasets: [], models: [], maps: [], requires: { source: 'simple-budget', tables: [{ name: 'accounts', columns: [{ name: 'id', type: 'VARCHAR' }] }] } }))
+  // Paired before (the token is in the keychain).
+  const { app, page, userData } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await page.getByTestId('start-budget').click()
+  await page.getByTestId('budget-add').click()
+  await quit(app)
+  const second = await launch({ userData, env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await stubDialogs(second.app, { open: [file] })
+  await second.page.evaluate(() => (window as any).__sv.runCommand('file.open'))
+  await expect.poll(() => second.page.evaluate(() => (window as any).__sv.get().project?.title)).toBe('Bills')
+  const p = await second.page.evaluate(() => { const g = (window as any).__sv.get(); return { workspace: g.workspace, links: g.project.budgetLinks ?? null, budget: g.project.sources.filter((s: { kind: string }) => s.kind === 'simple-budget').length } })
+  expect(p).toEqual({ workspace: 'dashboards', links: null, budget: 1 })
   await quit(second.app)
 })

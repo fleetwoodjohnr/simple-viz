@@ -369,7 +369,6 @@ function buildMenu() {
         { label: 'Save a Copy to Simple Vault', click: send('file.vault') },
         { type: 'separator' },
         { label: 'Add Data…', click: send('data.add') },
-        { label: 'Add a Chart from Simple Budget…', click: send('data.addVisual') },
         { label: 'Refresh All', click: send('data.refresh') },
         { type: 'separator' },
         { label: 'Export PDF…', click: send('file.exportPdf') },

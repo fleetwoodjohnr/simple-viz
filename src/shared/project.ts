@@ -261,7 +261,8 @@ export const FILE_FORMATS: Record<string, FileFormat> = {
 /** Formats with several sheets or tables to pick from (and ordinary XML, whose record element is picked). */
 export const isSheetFormat = (f: string | undefined) => f === 'xlsx' || f === 'xls' || f === 'xlsb' || f === 'ods' || f === 'xml2003'
 
-export const DATA_EXTENSIONS = [...Object.keys(FILE_FORMATS), 'sqlite', 'sqlite3', 'db', 'duckdb']
+// .svisual isn't offered (retired: docs/SIMPLE_VISUAL_FORMAT.md); a source a project already has still reads.
+export const DATA_EXTENSIONS = [...Object.keys(FILE_FORMATS).filter((e) => e !== 'svisual'), 'sqlite', 'sqlite3', 'db', 'duckdb']
 export const PROJECT_EXTENSION = 'sviz'
 
 /** A SQL identifier made from any name: `Sales Transactions 2024` → `sales_transactions_2024`. */

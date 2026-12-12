@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (unreleased)
 
 - **Simple Budget, live.** Home and Add → **Simple Budget** connect to Simple Budget on this computer: Simple Budget
   asks you to allow it, then you pick tables (transactions, pending transactions, accounts with posted, available,
@@ -17,6 +17,14 @@
   updates the same dashboard in Simple Budget; if it changed there meanwhile, choose **Overwrite**, **Open theirs** or
   **Publish as a copy**. Options: make it Simple Budget's home page, keep what viewers chose. **Open from Simple
   Budget** (Home, File menu) and Simple Budget's **Edit in Simple Viz** open one back as a project.
+
+- **Dashboard files (.simpleviz).** File → Open opens one, as Simple Budget saves it: bound to the Simple Budget
+  profile open on this computer, so it shows that budget's data. Publishing it makes a new dashboard there.
+
+- **`.svisual` files are retired.** Nothing offers a new one: **Chart from Simple Budget (.svisual)** and **Publish for
+  Simple Budget…** are gone, and the file dialog no longer lists them. A project that already has one keeps it: the
+  source still refreshes, a published chart is still written until **Stop publishing**, and each says what replaces
+  it. Reading and writing them will be removed in 0.5.0.
 
 - **One engine with Simple Budget.** Charts, calculations, the SQL gate and the dashboard canvas now come from the
   shared core, simple-viz-to-budget-core, which Simple Budget uses too: a dashboard computes and draws the same in

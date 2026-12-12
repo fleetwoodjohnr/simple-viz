@@ -1,5 +1,12 @@
 # The Simple Visual file (`.svisual`), version 1
 
+> **Retired** (Simple Budget 0.4.0, Simple Viz 0.4.0). The live link replaces it: Simple Viz reads the
+> budget itself (docs/SIMPLE_SUITE_LINK.md), and its dashboards are published to Simple Budget as
+> definitions, with no data in them. Neither app offers a new `.svisual` link any more. Links made
+> before keep working: a chart Simple Budget shows from a file still follows it, a chart published to a
+> file is still written whenever its data changes and can be stopped, and each says what replaces it.
+> Reading and writing the format will be removed in the next minor release of both apps.
+
 A chart's finished data and how to draw it, written by one app and read by another. Simple Budget
 and Simple Viz both read and write it. This lets a chart made in one app appear in the other and stay
 up to date: the app that made the chart rewrites the file whenever its data changes, and the app showing

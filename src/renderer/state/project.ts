@@ -209,6 +209,8 @@ export function newProject() {
 }
 
 export async function openFiles(files: OpenedFile[]) {
+  const pkg = files.find((f) => f.name.toLowerCase().endsWith('.simpleviz'))
+  if (pkg) return openPackage(pkg)
   const projects = files.filter((f) => f.name.toLowerCase().endsWith(`.${PROJECT_EXTENSION}`))
   const data = files.filter((f) => !projects.includes(f))
   if (projects[0]) await openProject(projects[0])
@@ -235,8 +237,29 @@ async function openProject(file: OpenedFile) {
   }
 }
 
+/**
+ * Opens a dashboard file (.simpleviz, as Simple Budget saves one): its tables are Simple Budget's, so it's bound to
+ * the profile open there (connecting asks Simple Budget the first time). A file isn't a dashboard kept there:
+ * publishing it makes a new one.
+ */
+async function openPackage(file: OpenedFile) {
+  if (!whenClosed({ open: file.path })) return
+  try {
+    const { pkg } = parsePackage(new TextDecoder().decode(file.data))
+    const r = await api().budgetDashboards(get().project?.sources.find(isBudgetSource)?.profileId ?? null)
+    const project = projectFromPackage(pkg, r)
+    delete project.budgetLinks
+    load(project, null, true)
+    set({ workspace: 'dashboards' })
+    setDash({ active: pkg.home, mode: 'view', selected: [] })
+    toast(`Opened “${pkg.name}” with ${r.profileLabel}’s data from Simple Budget.`, 'success')
+  } catch (e) {
+    set({ dialog: { kind: 'message', title: `Couldn’t open ${file.name}`, body: ipcMessage(e) } })
+  }
+}
+
 export async function openDialog() {
-  const files = await api().openDialog({ name: 'Simple Viz projects', extensions: [PROJECT_EXTENSION] })
+  const files = await api().openDialog({ name: 'Simple Viz projects and dashboards', extensions: [PROJECT_EXTENSION, 'simpleviz'] })
   if (files.length) await openFiles(files)
 }
 

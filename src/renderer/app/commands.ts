@@ -4,8 +4,6 @@
 import { get, set, toast, updateSettings, type Workspace } from '../state/store'
 import * as P from '../state/project'
 import { SHORTCUTS } from './shortcuts'
-import { addFromBudget } from './charts/publish'
-import { openChart } from './charts/ChartBuilder'
 import { DATA_EXTENSIONS } from '@/shared/project'
 
 export interface Command {
@@ -152,16 +150,6 @@ def({ id: 'nav.dashboards', label: 'Go to Dashboards', group: 'go', global: true
 def({ id: 'nav.analytics', label: 'Go to Analytics', group: 'go', global: true, needsProject: true, run: go('analytics') })
 
 def({ id: 'data.add', label: 'Add data file…', keywords: 'import excel csv parquet json sqlite duckdb', run: () => pickDataFiles() })
-def({
-  id: 'data.addVisual',
-  label: 'Add a chart from Simple Budget…',
-  keywords: 'svisual budget import publish',
-  global: true,
-  run: async () => {
-    const id = await addFromBudget()
-    if (id) openChart(id)
-  }
-})
 def({ id: 'data.connect', label: 'Connect to PostgreSQL…', keywords: 'database server postgres', run: () => set({ dialog: { kind: 'connect-db', kind2: 'postgres' } }) })
 def({ id: 'data.remote', label: 'Add a file from the web or cloud storage…', keywords: 'url http s3 azure bucket blob cloud', run: () => set({ dialog: { kind: 'connect-remote' } }) })
 def({ id: 'data.connect-sqlserver', label: 'Connect to SQL Server…', keywords: 'database server mssql microsoft azure sql', run: () => set({ dialog: { kind: 'connect-db', kind2: 'sqlserver' } }) })

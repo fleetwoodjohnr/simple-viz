@@ -13,7 +13,7 @@ import * as P from '../../state/project'
 import * as E from '../../state/engine'
 import { Btn, IconBtn, Menu, MenuContent, MenuItem, MenuSep, MenuTrigger, MenuLabel, SubMenu, MenuCheck, Segmented, Switch, Tip, cx, inputCls } from '../../ui'
 import { ChartView, compileChart, exportChart, modelColumns } from 'simple-viz-to-budget-core/react/ChartView'
-import { togglePublish } from './publish'
+import { showLiveHint, stopPublishing } from './publish'
 import { FilterDialog } from './FilterDialog'
 import { askText } from '../Dialogs'
 import { CalcDialog } from './CalcDialog'
@@ -282,10 +282,18 @@ function Builder({ chart }: { chart: Chart }) {
               <MenuItem icon={<Table2 />} onSelect={() => void exportData(chart)}>
                 Chart data (CSV)
               </MenuItem>
-              <MenuSep />
-              <MenuItem icon={<Icons.Share2 />} onSelect={() => void togglePublish(chart)} data-testid="publish-budget">
-                {chart.publish ? 'Stop publishing for Simple Budget' : 'Publish for Simple Budget…'}
-              </MenuItem>
+              {chart.publish && (
+                // .svisual files are retired: a chart published before keeps its file up to date until it's stopped.
+                <>
+                  <MenuSep />
+                  <MenuItem icon={<Icons.Share2 />} onSelect={() => stopPublishing(chart)} data-testid="publish-budget">
+                    Stop publishing for Simple Budget
+                  </MenuItem>
+                  <MenuItem icon={<Icons.Info />} onSelect={showLiveHint} data-testid="publish-budget-live">
+                    Replace with a live dashboard…
+                  </MenuItem>
+                </>
+              )}
             </MenuContent>
           </Menu>
         </div>

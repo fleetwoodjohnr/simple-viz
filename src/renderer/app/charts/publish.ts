@@ -2,10 +2,9 @@
 // their data or the project changes, and charts made from a file Simple Budget published.
 
 import { plugin } from 'simple-viz-to-budget-core/charts/plugins'
-import { newId } from '@/core/project/sviz'
 import type { Chart } from 'simple-viz-to-budget-core/types/charts'
 import { isBudgetSource } from '@/shared/project'
-import { parseVisual, toVisual, vizChart, vizEncodings, type ResultColumn } from '@/shared/visual'
+import { toVisual, type ResultColumn } from '@/shared/visual'
 import { get, set, toast, useApp } from '../../state/store'
 import * as E from '../../state/engine'
 import * as P from '../../state/project'
@@ -74,47 +73,19 @@ useApp.subscribe((s, prev) => {
 
 const setPublish = (id: string, publish: Chart['publish']) => P.edit((p) => ({ ...p, charts: p.charts.map((c) => (c.id === id ? { ...c, publish, updatedAt: Date.now() } : c)) }))
 
-/** Publishes a chart for Simple Budget (asking where), or stops publishing it. */
-export async function togglePublish(c: Chart) {
-  if (c.publish) {
-    setPublish(c.id, undefined)
-    return toast('No longer published for Simple Budget. The file stays where it is.', 'info')
-  }
-  try {
-    const path = await window.simpleViz.visualPickTarget(c.name)
-    if (!path) return
-    // Writing a file this project reads would refresh it, and write it again, forever.
-    if (get().project?.sources.some((s) => s.kind === 'file' && s.path === path)) return toast(`${base(path)} is data this project reads. Choose another file.`, 'error')
-    setPublish(c.id, { path })
-    await publishAll(c.id)
-    set({
-      dialog: {
-        kind: 'message',
-        title: 'Published for Simple Budget',
-        body: `${base(path)} now holds this chart’s data, and Simple Viz writes it again whenever the data or the chart changes. In Simple Budget, edit a dashboard and choose From Simple Viz to show it.\n\nThe file isn’t encrypted: anyone who can open it can read the numbers in it. To stop, choose Stop publishing in the chart’s Export menu; the file stays until you delete it.`
-      }
-    })
-  } catch (e) {
-    toast(message(e), 'error')
-  }
+/** Where a .svisual publish (retired) is going instead. */
+export const showLiveHint = () =>
+  set({
+    dialog: {
+      kind: 'message',
+      title: 'Replace with a live dashboard',
+      body: 'Charts published as .svisual files are being retired. Add → Simple Budget (live) reads your budget directly, and a dashboard built on it goes to Simple Budget with Export → Publish to Simple Budget…, live and with its filters. Then stop publishing this file.'
+    }
+  })
+
+/** Stops publishing a chart for Simple Budget (.svisual files are retired: none is published anew). */
+export function stopPublishing(c: Chart) {
+  setPublish(c.id, undefined)
+  toast('No longer published for Simple Budget. The file stays where it is.', 'info')
 }
 
-/** Adds a chart file Simple Budget published: its data as a source, and a chart drawn the way the file says. */
-export async function addFromBudget(): Promise<string | null> {
-  const [path] = await window.simpleViz.pickFiles({ name: 'Simple Visual (from Simple Budget)', extensions: ['svisual'] })
-  if (!path) return null
-  try {
-    const v = parseVisual(new TextDecoder().decode((await window.simpleViz.readFile(path)).data))
-    await P.addFiles([path])
-    const src = [...(get().project?.sources ?? [])].reverse().find((s) => s.kind === 'file' && s.path === path)
-    const dataset = src?.tables[0]?.alias
-    if (!dataset) return null
-    const { type, options } = vizChart(v.chart)
-    const chart: Chart = { id: newId(), name: v.title || base(path).replace(/\.svisual$/i, ''), dataset, type, enc: vizEncodings(v, type), filters: [], options, updatedAt: Date.now() }
-    P.edit((p) => ({ ...p, charts: [...p.charts, chart] }))
-    return chart.id
-  } catch (e) {
-    toast(message(e), 'error')
-    return null
-  }
-}
