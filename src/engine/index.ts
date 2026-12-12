@@ -41,6 +41,10 @@ async function control(m: ControlMessage): Promise<unknown> {
       return engine.work(() => engine.exportTo(m.sql, m.format, m.file))
     case 'package':
       return engine.work(() => engine.packageTables(m.tables))
+    case 'budgetLoad':
+      return engine.work(() => engine.budgetLoad(m.sourceId, m.tables))
+    case 'budgetStatus':
+      return engine.budgetStatus(m.sourceId, m.state, m.error)
     case 'tables':
       return (await Engine.probe(m.source, extensionsDir)).tables
     case 'sheets': {

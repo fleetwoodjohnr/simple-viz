@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Simple Budget, live.** Home and Add → **Simple Budget** connect to Simple Budget on this computer: Simple Budget
+  asks you to allow it, then you pick tables (transactions, pending transactions, accounts with posted, available,
+  pending and projected balances, categories, budgets, recurring, goals, holdings, net worth and more). Charts follow
+  Simple Budget as it changes: after a sync or an edit, only the tables that changed are read again. Locking Simple
+  Budget or disconnecting Simple Viz in its settings shows why the data is gone; unlock or choose **Choose tables or
+  reconnect…** to get it back. The data stays in memory: never in the project, its cache, a portable copy or a
+  `.svisual` file. Protocol: [docs/SIMPLE_SUITE_LINK.md](docs/SIMPLE_SUITE_LINK.md). Needs Simple Budget 0.4.0.
+
 ## 0.3.0 — 2026-12-11
 
 - **Charts shared with Simple Budget, both ways.** Add → **Chart from Simple Budget** (also in the File menu and

@@ -4,7 +4,8 @@
 import { get, set, toast } from './store'
 import { describe, holdRequestsUntil, onEngineConnected } from './engine'
 import { newProject as blankProject, newId, packProject, unpackProject } from '@/core/project/sviz'
-import { DEFAULT_REFRESH, FILE_FORMATS, PROJECT_EXTENSION, isRemotePath, isSheetFormat, toAlias, type Dataset, type FileSource, type Project, type Source } from '@/shared/project'
+import { DEFAULT_REFRESH, FILE_FORMATS, PROJECT_EXTENSION, isBudgetSource, isRemotePath, isSheetFormat, toAlias, type BudgetSource, type Dataset, type FileSource, type Model, type Project, type Source } from '@/shared/project'
+import { modelProblems } from '@/core/query/model'
 import { coerceParam } from '@/shared/charts'
 import { setFormula } from '@/core/calc/compile'
 import type { OpenedFile, RecoveryEntry } from '@/shared/ipc-types'
@@ -438,6 +439,47 @@ async function addDatabaseFile(path: string, kind: 'sqlite' | 'duckdb') {
   } catch (e) {
     toast((e as Error).message, 'error')
   }
+}
+
+const BUDGET_MODEL = 'Simple Budget'
+
+/** A model of the Simple Budget tables a project reads, from the keys Simple Budget declares. Relationships that would
+ *  make a loop (three transaction tables sharing accounts, categories within categories) are left out: a model is a tree. */
+export function budgetModel(src: BudgetSource, rels: { from: [string, string]; to: [string, string] }[], id = newId()): Model | null {
+  const alias = new Map(src.tables.map((t) => [t.ref!, t.alias]))
+  const relationships: Model['relationships'] = []
+  for (const r of rels) {
+    const left = alias.get(r.from[0])
+    const right = alias.get(r.to[0])
+    if (!left || !right) continue
+    const next = { id: newId(), left, leftField: r.from[1], right, rightField: r.to[1] }
+    if (!modelProblems({ id, name: BUDGET_MODEL, tables: [], relationships: [...relationships, next] }).length) relationships.push(next)
+  }
+  if (!relationships.length) return null
+  const names = [...new Set(relationships.flatMap((r) => [r.left, r.right]))]
+  return { id, name: BUDGET_MODEL, tables: names.map((name, i) => ({ name, x: i ? 340 : 40, y: i ? 40 + (i - 1) * 110 : 40 })), relationships }
+}
+
+/** Adds Simple Budget's tables, or changes the ones an existing Simple Budget source reads (one per project). */
+export function connectBudget(o: { profileId: string; profileLabel: string; relationships?: { from: [string, string]; to: [string, string] }[] }, refs: string[]) {
+  if (!get().project) load(blankProject('Simple Budget'), null, true)
+  const p = get().project!
+  const existing = p.sources.find(isBudgetSource)
+  const keep = existing?.tables.filter((t) => refs.includes(t.ref!)) ?? []
+  const taken = usedNames({ ...p, sources: p.sources.filter((s) => s !== existing) })
+  keep.forEach((t) => taken.add(t.alias.toLowerCase()))
+  const fresh = refs.filter((r) => !keep.some((t) => t.ref === r)).map((ref) => {
+    const alias = uniqueAlias(ref, taken)
+    taken.add(alias.toLowerCase())
+    return { alias, ref }
+  })
+  const src: BudgetSource = { id: existing?.id ?? newId(), kind: 'simple-budget', name: `Simple Budget (${o.profileLabel})`, profileId: o.profileId, profileLabel: o.profileLabel, tables: [...keep, ...fresh], refresh: { onOpen: true, watch: false, onFocus: false, everyMin: 0 } }
+  const model = budgetModel(src, o.relationships ?? [], p.models.find((m) => m.name === BUDGET_MODEL)?.id)
+  if (model) edit((q) => ({ ...q, models: [...q.models.filter((m) => m.id !== model.id), model] }), { undoable: false })
+  if (existing) {
+    edit((q) => ({ ...q, sources: q.sources.map((s) => (s.id === existing.id ? src : s)) }))
+    toast(`${src.name} reads ${src.tables.map((t) => t.alias).join(', ')}`, 'success')
+  } else addSource(src)
 }
 
 export function addSource(src: Source) {

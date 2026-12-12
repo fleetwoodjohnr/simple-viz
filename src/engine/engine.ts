@@ -24,6 +24,7 @@ import { redshiftTables } from './redshift'
 import { oracleTables } from './oracle'
 import { odbcTables } from './odbc'
 import { athenaTables } from './athena'
+import { type BudgetTable, loadBudgetTable } from './budget'
 import { fetchGoogleSheet } from './gsheets'
 
 type Value = string | number | boolean | null
@@ -60,6 +61,8 @@ export class Engine {
   private resultSeq = 0
   private status = new Map<string, SourceStatus>()
   private attachFailed = new Set<string>()
+  /** Simple Budget tables loaded in the `budget` catalog: source id → table → its row count. */
+  private budget = new Map<string, Map<string, number>>()
   private refreshing: Promise<SourceStatus[]> | null = null
   private refreshAgain: { ids?: string[]; force?: boolean } | null = null
   private version = ''
@@ -103,7 +106,7 @@ export class Engine {
     this.openedProject = cfg.projectId
     const missing = (s: ResolvedSource) => s.tables.some((t) => !this.metaCache.has(extractName(s.id, t.ref)))
     // Sources in error are retried on every boot (a fixed password, path or host takes effect at once).
-    return cfg.sources.filter((s) => (first && s.onOpen !== false) || this.status.get(s.id)?.state === 'error' || (s.mode === 'extract' || s.kind === 'file' ? missing(s) : first)).map((s) => s.id)
+    return cfg.sources.filter((s) => s.kind !== 'simple-budget').filter((s) => (first && s.onOpen !== false) || this.status.get(s.id)?.state === 'error' || (s.mode === 'extract' || s.kind === 'file' ? missing(s) : first)).map((s) => s.id)
   }
 
   private async bootInner(config: EngineConfig): Promise<void> {
@@ -157,6 +160,9 @@ export class Engine {
       this.onLog('warn', `Cache in use, using a temporary one: ${(e as Error).message}`)
       await c.run(`ATTACH ${lit(path.join(tmp, `${config.projectId}-${process.pid}-${Date.now()}.duckdb`))} AS cache`)
     }
+    // Simple Budget's tables live only in memory (docs/SIMPLE_SUITE_LINK.md): main loads them with budgetLoad.
+    this.budget.clear()
+    if (config.sources.some((s) => s.kind === 'simple-budget')) await c.run(`ATTACH ':memory:' AS budget`)
     await c.run('CREATE TABLE IF NOT EXISTS cache.main.__meta (key VARCHAR PRIMARY KEY, size BIGINT, mtime DOUBLE, fingerprint VARCHAR, refreshed_at BIGINT, rows BIGINT)')
     await c.run('CREATE SCHEMA IF NOT EXISTS memory.results')
     for (const m of MACROS) await c.run(m.sql)
@@ -310,7 +316,11 @@ export class Engine {
       for (const t of s.tables) {
         let from: string | null = null
         let kind: RelationInfo['kind'] = 'extract'
-        if (s.mode === 'live' && s.kind !== 'file' && s.kind !== 'duckdb' && !this.attachFailed.has(s.id)) {
+        if (s.kind === 'simple-budget') {
+          if (!this.budget.get(s.id)?.has(t.ref ?? '')) continue
+          from = `budget.main.${ident(t.ref!)}`
+          kind = 'live'
+        } else if (s.mode === 'live' && s.kind !== 'file' && s.kind !== 'duckdb' && !this.attachFailed.has(s.id)) {
           const [schema, table] = splitRef(t.ref, s)
           from = `${ident(`db_${s.id}`)}.${schema ? `${ident(schema)}.` : ''}${ident(table)}`
           kind = 'live'
@@ -556,7 +566,8 @@ export class Engine {
     const cfg = this.config!
     const gen = this.gen
     // A database that could not be attached keeps its error (and its last good extract) until the next boot.
-    const targets = cfg.sources.filter((s) => (!ids || ids.includes(s.id)) && !this.attachFailed.has(s.id))
+    // Simple Budget sources are refreshed by main, which reads them over the link and calls budgetLoad.
+    const targets = cfg.sources.filter((s) => (!ids || ids.includes(s.id)) && !this.attachFailed.has(s.id) && s.kind !== 'simple-budget')
     for (const s of targets) this.setStatus(s.id, { state: 'checking' })
     this.onStatus(this.statuses())
     let anyChanged = false
@@ -660,6 +671,43 @@ export class Engine {
     } finally {
       await cleanup()
     }
+  }
+
+  // ---------------------------------------------------------------- Simple Budget
+
+  /**
+   * Replaces Simple Budget tables (read by main over the Simple Suite link) in the in-memory `budget` catalog, then
+   * rebuilds the views over them. Money arrives as whole cents and becomes exact DECIMAL(18,2); dates as text.
+   */
+  async budgetLoad(sourceId: string, tables: BudgetTable[]): Promise<void> {
+    const s = this.config?.sources.find((x) => x.id === sourceId && x.kind === 'simple-budget')
+    if (!s) throw new Error('This project has no such Simple Budget source.')
+    const loaded = this.budget.get(sourceId) ?? new Map<string, number>()
+    this.budget.set(sourceId, loaded)
+    // Shown as refreshing, like any source: the window re-queries charts when it turns ok again.
+    this.setStatus(sourceId, { state: 'checking' })
+    this.onStatus(this.statuses())
+    const conn = await this.connect()
+    this.busy.add(conn)
+    try {
+      for (const t of tables) {
+        if (!s.tables.some((x) => x.ref === t.ref)) throw new Error(`This project doesn’t read the Simple Budget table ${String(t.ref).slice(0, 60)}.`)
+        await loadBudgetTable(conn, t)
+        loaded.set(t.ref, t.rows.length)
+      }
+    } finally {
+      this.busy.delete(conn)
+      conn.closeSync()
+    }
+    await this.syncViews()
+    this.setStatus(sourceId, { state: 'ok', changed: true, refreshedAt: Date.now(), rows: [...loaded.values()].reduce((a, b) => a + b, 0), error: undefined, auth: undefined })
+    this.onStatus(this.statuses())
+  }
+
+  /** What main knows about a Simple Budget source: connecting, locked, not running, disconnected. */
+  budgetStatus(sourceId: string, state: 'checking' | 'error', error?: string) {
+    this.setStatus(sourceId, { state, error })
+    this.onStatus(this.statuses())
   }
 
   /** Lists the tables a database source offers (connection dialog), from a short-lived instance. */

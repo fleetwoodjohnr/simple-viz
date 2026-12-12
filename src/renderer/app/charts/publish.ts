@@ -4,6 +4,7 @@
 import { plugin } from '@/core/charts/plugins'
 import { newId } from '@/core/project/sviz'
 import type { Chart } from '@/shared/charts'
+import { isBudgetSource } from '@/shared/project'
 import { parseVisual, toVisual, vizChart, vizEncodings, type ResultColumn } from '@/shared/visual'
 import { get, set, toast, useApp } from '../../state/store'
 import * as E from '../../state/engine'
@@ -22,6 +23,8 @@ const failing = new Set<string>()
 /** Runs a chart the way the chart view does (without dashboard filters) and writes its file. */
 async function write(c: Chart) {
   const { project, relations } = get()
+  // A .svisual file holds a chart's rows; Simple Budget's data never leaves Simple Budget that way.
+  if (project!.sources.some(isBudgetSource)) throw new Error('this project reads Simple Budget live, so its charts aren’t written to files.')
   const p = plugin(c.type)
   const q = compileChart(c, project!, relations, { maxMarks: p.wrap ? null : MAX_ROWS, mode: p.raw?.(c.enc) ? 'raw' : 'aggregate' })
   const sql = p.wrap ? p.wrap(q.sql, { bins: c.options.bins ?? 20, hasCat: q.fields.some((f) => f.kind === 'dim'), measures: q.fields.filter((f) => f.kind === 'measure').length, fields: q.fields }) : q.sql

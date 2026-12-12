@@ -36,6 +36,30 @@ open), so project SQL is treated as untrusted.
 bypassed): reading `/etc/passwd`-style files, writing files, loading extensions, changing settings, attaching
 databases, reading the cache, `postgres_scan` with an arbitrary server, two statements in one.
 
+## Simple Budget
+
+Simple Budget is a live source over the Simple Suite link ([SIMPLE_SUITE_LINK.md](SIMPLE_SUITE_LINK.md)): a local
+socket (a named pipe on Windows) only this user can open, found through a discovery file in a private folder.
+
+- **Pairing is Simple Budget's decision.** Simple Budget asks the person, in its own window, before Simple Viz reads
+  anything. The token it hands back is kept like a database password (Credentials, below), one per Simple Budget
+  profile, and deleted when Simple Budget refuses it or says it was revoked. A project names only the profile and the
+  tables it reads, never a token.
+- **Read only.** Simple Viz asks for tables by name (checked: lowercase letters, digits and underscores) and receives
+  rows; nothing it sends is SQL, and Simple Budget answers from its own list of tables. Simple Viz never receives bank
+  passwords, Plaid keys or any other secret.
+- **In memory only.** The engine keeps Simple Budget's tables in an in-memory catalog (`budget`) attached before the
+  lockdown: never in the cache file, a portable copy, a recovery file or a `.svisual` file (Simple Viz won't write
+  one for a project that reads Simple Budget). DuckDB spills to its temporary folder only past its memory limit,
+  far beyond a budget's size. Rows are checked again in the engine: names, types, row widths; money arrives as whole
+  cents and becomes an exact `DECIMAL(18,2)`.
+- **Locking Simple Budget, switching its profile or disconnecting Simple Viz** in its settings ends the connection at
+  once; Simple Viz shows why and keeps nothing.
+
+`tests/integration/budget.test.ts` checks the engine side (exact money, refused names and values, nothing in the
+cache or a package); `tests/e2e/budget.spec.ts` drives the whole path against a stand-in that speaks Simple Budget's
+side of the link, including locking and revoking, and searches every file Simple Viz wrote for a merchant name.
+
 ## ODBC
 
 ODBC drivers are native libraries from other vendors, and DuckDB's ODBC extension adds SQL functions that open

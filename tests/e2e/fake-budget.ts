@@ -1,0 +1,134 @@
+// A stand-in for Simple Budget's side of the Simple Suite link (docs/SIMPLE_SUITE_LINK.md), for end-to-end tests:
+// the same discovery file, frames, pairing, tables, change events, locking and revoking. Pairing is approved at once
+// (Simple Budget asks a person; its own tests drive that dialog).
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import net from 'node:net'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+
+type Row = unknown[]
+interface Table {
+  columns: { name: string; type: string; label: string }[]
+  rows: Row[]
+}
+
+export class FakeBudget {
+  readonly dir = mkdtempSync(path.join(tmpdir(), 'sv-suite-'))
+  readonly profileId = '0b7c2c8e-1c2d-4c38-9a59-6d0f5c1f7e11'
+  readonly token = 'fake-token-0123456789abcdefghijklmnopqrstuvwxyz'
+  private server: net.Server | null = null
+  private conns = new Set<{ socket: net.Socket; subs: Set<string>; authed: boolean }>()
+  locked = false
+  revoked = false
+  /** Requests received, as "op dataset". */
+  log: string[] = []
+  tables: Record<string, Table> = {
+    transactions: {
+      columns: [
+        { name: 'date', type: 'DATE', label: 'Date' },
+        { name: 'merchant', type: 'VARCHAR', label: 'Merchant' },
+        { name: 'status', type: 'VARCHAR', label: 'Status' },
+        { name: 'spending', type: 'DECIMAL(18,2)', label: 'Spending' },
+        { name: 'txn_id', type: 'BIGINT', label: 'Transaction id' },
+        { name: 'account_id', type: 'VARCHAR', label: 'Account id' }
+      ],
+      rows: [
+        ['2026-12-01', 'Zebra Cafe', 'Posted', 1_250, 1, 'card'],
+        ['2026-12-02', 'Grocer', 'Posted', 8_399, 2, 'card'],
+        ['2026-12-09', 'Zebra Cafe', 'Pending', 5_000, 3, 'card']
+      ]
+    },
+    accounts: { columns: [{ name: 'id', type: 'VARCHAR', label: 'Account id' }, { name: 'balance', type: 'DECIMAL(18,2)', label: 'Balance' }], rows: [['card', 150_000]] }
+  }
+
+  private fp = (name: string) => `${name}:${JSON.stringify(this.tables[name].rows).length}:${this.tables[name].rows.length}`
+
+  async start() {
+    const endpoint = process.platform === 'win32' ? `\\\\.\\pipe\\sv-fake-budget-${process.pid}-${Date.now()}` : path.join(this.dir, 'simple-budget.sock')
+    this.server = net.createServer((socket) => this.serve(socket))
+    await new Promise<void>((r) => this.server!.listen(endpoint, r))
+    writeFileSync(path.join(this.dir, 'simple-budget.json'), JSON.stringify({ protocol: 1, app: 'Simple Budget', appVersion: '0.4.0', endpoint, pid: process.pid }))
+  }
+
+  private serve(socket: net.Socket) {
+    const c = { socket, subs: new Set<string>(), authed: false }
+    this.conns.add(c)
+    socket.on('close', () => this.conns.delete(c))
+    socket.on('error', () => {})
+    let buf = Buffer.alloc(0)
+    socket.on('data', (d) => {
+      buf = Buffer.concat([buf, Buffer.from(d)])
+      while (buf.length >= 4 && buf.length >= 4 + buf.readUInt32BE(0)) {
+        const n = buf.readUInt32BE(0)
+        const m = JSON.parse(buf.subarray(4, 4 + n).toString()) as { id: number; op: string; [k: string]: unknown }
+        buf = buf.subarray(4 + n)
+        this.handle(c, m)
+      }
+    })
+  }
+
+  private send(socket: net.Socket, v: unknown) {
+    const body = Buffer.from(JSON.stringify(v))
+    const head = Buffer.alloc(4)
+    head.writeUInt32BE(body.length)
+    socket.write(Buffer.concat([head, body]))
+  }
+
+  private handle(c: { socket: net.Socket; subs: Set<string>; authed: boolean }, m: { id: number; op: string; [k: string]: unknown }) {
+    const ok = (result: unknown) => this.send(c.socket, { id: m.id, ok: true, result })
+    const fail = (code: string, message: string) => this.send(c.socket, { id: m.id, ok: false, error: { code, message } })
+    this.log.push(`${m.op}${m.dataset ? ` ${String(m.dataset)}` : ''}`)
+    if (m.op === 'hello') {
+      if (this.locked) return (fail('locked', 'Simple Budget is locked.'), c.socket.end())
+      if (m.profileId && m.profileId !== this.profileId) return (fail('other_profile', 'Simple Budget has another profile open.'), c.socket.end())
+      if (m.token && (m.token !== this.token || this.revoked)) return (fail('unauthorized', 'Simple Budget no longer knows this app.'), c.socket.end())
+      c.authed = true
+      if (!m.token) this.revoked = false
+      return ok({ protocol: 1, appVersion: '0.4.0', profileId: this.profileId, profileLabel: 'Demo data', scopes: ['read', 'dashboards'], ...(m.token ? {} : { token: this.token }) })
+    }
+    if (!c.authed) return fail('unauthorized', 'Say hello first.')
+    if (m.op === 'describe')
+      return ok({ schemaHash: 'x', datasets: Object.entries(this.tables).map(([name, t]) => ({ name, label: name, about: `The ${name}.`, columns: t.columns })), relationships: [
+          { from: ['transactions', 'account_id'], to: ['accounts', 'id'] },
+          // The same tables again: a loop, left out of the model.
+          { from: ['accounts', 'id'], to: ['transactions', 'account_id'] }
+        ], calcs: [], pending: { include: true, reconcile: true } })
+    if (m.op === 'read') {
+      const t = this.tables[String(m.dataset)]
+      if (!t) return fail('invalid', 'No such table.')
+      const offset = Number(m.offset ?? 0)
+      const limit = Number(m.limit ?? 10_000)
+      return ok({ columns: t.columns, rows: t.rows.slice(offset, offset + limit), total: t.rows.length, fingerprint: this.fp(String(m.dataset)) })
+    }
+    if (m.op === 'subscribe') {
+      for (const d of (m.datasets as string[]) ?? []) c.subs.add(d)
+      return ok({})
+    }
+    fail('invalid', 'Unknown request.')
+  }
+
+  /** Changes a table and announces it, as Simple Budget does after a sync or an edit. */
+  change(name: string, rows: Row[]) {
+    this.tables[name].rows = rows
+    for (const c of this.conns) if (c.subs.has(name)) this.send(c.socket, { event: 'changed', datasets: { [name]: this.fp(name) } })
+  }
+
+  lock() {
+    this.locked = true
+    for (const c of this.conns) (this.send(c.socket, { event: 'locked' }), c.socket.end())
+  }
+
+  unlock() {
+    this.locked = false
+  }
+
+  revoke() {
+    this.revoked = true
+    for (const c of this.conns) (this.send(c.socket, { event: 'revoked' }), c.socket.end())
+  }
+
+  async stop() {
+    for (const c of this.conns) c.socket.destroy()
+    await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()))
+  }
+}

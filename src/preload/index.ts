@@ -49,6 +49,7 @@ const api: SimpleVizApi = {
   onEngineStatus: (cb) => on<[SourceStatus[]]>('engine:status', cb),
   onEngineRestart: (cb) => on('engine:restart', cb),
   connectionTables: (draft) => ipcRenderer.invoke('connection:tables', draft),
+  connectBudget: () => ipcRenderer.invoke('budget:connect'),
   credentialSet: (id, password) => ipcRenderer.invoke('credential:set', id, password),
   credentialStatus: () => ipcRenderer.invoke('credential:status'),
   sheetTables: (p, password) => ipcRenderer.invoke('sheet:tables', p, password),

@@ -5,9 +5,11 @@ import path from 'node:path'
 import type { ConnectionDraft, OpenedFile, RecentFile, Settings } from '../shared/ipc-types'
 import type { EngineConfig, ResolvedSource } from '../shared/engine-protocol'
 import { packProject, migrate } from '../core/project/sviz'
-import { DATA_EXTENSIONS, FILE_FORMATS, PROJECT_EXTENSION, SERVER, extractOnly, isServer, isServerSource, isRemotePath, isSheetFormat, odbcProblem, type Project, type Source } from '../shared/project'
+import { DATA_EXTENSIONS, FILE_FORMATS, PROJECT_EXTENSION, SERVER, extractOnly, isBudgetSource, isServer, isServerSource, isRemotePath, isSheetFormat, odbcProblem, type BudgetSource, type Project, type Source } from '../shared/project'
 import * as store from './store'
 import * as creds from './credentials'
+import { isBudgetDataset, isBudgetProfile } from './budget-link'
+import { BudgetSources, pairWithBudget } from './budget-source'
 import { EngineHost } from './engine-host'
 import { watchFiles } from './watch'
 import { checkForUpdates, installIfRequested, scheduleUpdateCheck } from './updater'
@@ -84,6 +86,11 @@ const engine = new EngineHost(
   () => mainWindow?.webContents ?? null,
   (s) => mainWindow?.webContents.send('engine:status', s)
 )
+/** The open project's Simple Budget source, kept live over the Simple Suite link. */
+const budget = new BudgetSources(engine)
+let budgetSource: BudgetSource | null = null
+// An engine that restarted after a crash lost the Simple Budget tables (they live in its memory only).
+engine.onRestart = () => budget.start(budgetSource)
 
 function extensionsDir(): string | null {
   const os = ({ darwin: 'mac', win32: 'win' } as Record<string, string>)[process.platform] ?? process.platform
@@ -121,7 +128,9 @@ async function addTrust(keys: string[]) {
   await store.atomicWrite(trustFile(), JSON.stringify([...t]))
 }
 const sourceKey = (s: Source) =>
-  isServerSource(s)
+  isBudgetSource(s)
+    ? `budget:${s.profileId}`
+    : isServerSource(s)
     ? // Athena writes its results where the source says: that place is part of what was approved.
       `${s.kind}:${s.user ?? ''}@${s.host ?? ''}:${s.port ?? SERVER[s.kind].port}/${s.database ?? ''}${s.kind === 'athena' ? `|${s.workgroup ?? ''}|${s.output ?? ''}` : ''}`
     : s.kind === 'file' && isRemotePath(s.path)
@@ -130,7 +139,9 @@ const sourceKey = (s: Source) =>
 /** A storage address from a project file: plain characters only (it becomes an SQL literal and an allow-list entry). */
 /** A source as the approval dialog names it. */
 const sourceLabel = (s: Source) =>
-  !isServerSource(s)
+  isBudgetSource(s)
+    ? `• Simple Budget (${s.profileLabel})`
+    : !isServerSource(s)
     ? `• ${s.path}${s.kind === 'file' && s.remote?.endpoint ? ` (through ${s.remote.endpoint})` : ''}`
     : s.kind === 'odbc'
       ? `• ODBC ${s.user ? `${s.user}@` : ''}${s.database ?? ''}`
@@ -139,9 +150,14 @@ const safeAddress = (v: unknown, max = 2048) => typeof v === 'string' && v.lengt
 
 function checkSource(x: unknown): Source {
   const s = x as Source & Record<string, unknown>
-  if (!s || typeof s !== 'object' || !isId(s.id) || !(s.kind === 'file' || s.kind === 'sqlite' || s.kind === 'duckdb' || isServer(s.kind))) throw new Error('Invalid source')
+  if (!s || typeof s !== 'object' || !isId(s.id) || !(s.kind === 'file' || s.kind === 'sqlite' || s.kind === 'duckdb' || s.kind === 'simple-budget' || isServer(s.kind))) throw new Error('Invalid source')
   if (!Array.isArray(s.tables) || s.tables.length > 500) throw new Error('Invalid source tables')
   for (const t of s.tables) if (!t || !isName(t.alias) || (t.ref !== undefined && (typeof t.ref !== 'string' || t.ref.length > 500))) throw new Error(`Invalid table name “${String(t?.alias)}”`)
+  if (isBudgetSource(s)) {
+    if (!isBudgetProfile(s.profileId) || typeof s.profileLabel !== 'string' || s.profileLabel.length > 100) throw new Error('Invalid Simple Budget source')
+    if (s.tables.some((t) => !isBudgetDataset(t.ref))) throw new Error('Invalid Simple Budget table')
+    return s
+  }
   if (isServerSource(s)) {
     if (typeof s.host !== 'string' || s.host.length > 255 || /[\s'"\\]/.test(s.host)) throw new Error('Invalid host')
     if (s.port !== undefined && !(Number.isInteger(s.port) && s.port > 0 && s.port < 65536)) throw new Error('Invalid port')
@@ -171,6 +187,8 @@ async function packagedFiles(projectId: string): Promise<Record<string, string>>
 
 async function resolveSource(s: Source, settings: Settings): Promise<ResolvedSource> {
   const base: ResolvedSource = { id: s.id, kind: s.kind, tables: s.tables, mode: 'extract', timeoutSec: settings.refreshTimeoutSec, onOpen: s.refresh?.onOpen !== false }
+  // Read by main over the Simple Suite link and handed to the engine (budget.ts); the engine never reaches Simple Budget.
+  if (isBudgetSource(s)) return { ...base, mode: 'live' }
   if (s.kind === 'file' && isRemotePath(s.path)) {
     const r = s.remote ?? { provider: 'http' as const }
     return { ...base, format: s.format, path: s.path, header: s.header, remote: { provider: r.provider, region: r.region, endpoint: r.endpoint, urlStyle: r.urlStyle, useSsl: r.useSsl, keyId: r.keyId }, password: r.hasSecret ? await creds.getPassword(s.id) : undefined }
@@ -201,7 +219,7 @@ async function configureEngine(p: Pick<Project, 'id' | 'sources' | 'datasets'>):
   const sources = p.sources.map(checkSource)
   for (const d of p.datasets) if (!isName(d?.name) || typeof d.sql !== 'string' || d.sql.length > 1_000_000) throw new Error(`Invalid dataset “${String(d?.name)}”`)
   const t = await trust()
-  const isOk = (s: Source) => (isServer(s.kind) || isRemotePath(s.path) ? t.has(sourceKey(s)) : granted.has(path.resolve(s.path!)) || t.has(sourceKey(s)))
+  const isOk = (s: Source) => (isBudgetSource(s) || isServer(s.kind) || isRemotePath(s.path) ? t.has(sourceKey(s)) : granted.has(path.resolve(s.path!)) || t.has(sourceKey(s)))
   const unknown = sources.filter((s) => !isOk(s))
   const problems: string[] = []
   let allowed = sources
@@ -216,7 +234,7 @@ async function configureEngine(p: Pick<Project, 'id' | 'sources' | 'datasets'>):
       cancelId: 1
     })
     if (response === 0) {
-      unknown.forEach((s) => s.path && !isRemotePath(s.path) && grant(s.path))
+      unknown.forEach((s) => !isBudgetSource(s) && s.path && !isRemotePath(s.path) && grant(s.path))
       await addTrust(unknown.map(sourceKey))
     } else {
       allowed = sources.filter(isOk)
@@ -233,6 +251,8 @@ async function configureEngine(p: Pick<Project, 'id' | 'sources' | 'datasets'>):
     datasets: p.datasets.map((d) => ({ name: d.name, sql: d.sql }))
   }
   await engine.boot(config)
+  budgetSource = allowed.find(isBudgetSource) ?? null
+  budget.start(budgetSource)
   return { problems }
 }
 
@@ -515,7 +535,20 @@ function registerIpc() {
   handle('engine:configure', (_e, p: unknown) => configureEngine(p as Project))
   handle('engine:refresh', (_e, ids: unknown, force: unknown) => {
     if (ids !== undefined && (!Array.isArray(ids) || !ids.every(isId))) throw new Error('Invalid sources')
+    if (budgetSource && (!ids || (ids as string[]).includes(budgetSource.id))) budget.refresh()
     return engine.request({ op: 'refresh', sourceIds: ids as string[] | undefined, force: !!force })
+  })
+  // Connect → Simple Budget: Simple Budget asks the person (unless this profile is already paired).
+  handle('budget:connect', async () => {
+    const { hello, datasets, relationships } = await pairWithBudget()
+    await addTrust([`budget:${hello.profileId}`])
+    const ok = (x: unknown): x is [string, string] => Array.isArray(x) && x.length === 2 && isBudgetDataset(x[0]) && typeof x[1] === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(x[1])
+    return {
+      profileId: hello.profileId,
+      profileLabel: hello.profileLabel,
+      datasets: datasets.filter((d) => isBudgetDataset(d.name)).map((d) => ({ name: d.name, label: String(d.label ?? d.name).slice(0, 100), about: String(d.about ?? '').slice(0, 300) })),
+      relationships: (Array.isArray(relationships) ? relationships : []).filter((r) => ok(r?.from) && ok(r?.to)).slice(0, 200).map((r) => ({ from: r.from, to: r.to }))
+    }
   })
   handle('examples:open', () => openExample())
   handle('project:package', async (_e, tables: unknown) => {
@@ -546,6 +579,7 @@ function registerIpc() {
   })
   handle('connection:tables', async (_e, draft: ConnectionDraft) => {
     const s = checkSource(draft?.source)
+    if (isBudgetSource(s)) throw new Error('Invalid source')
     if (s.path && !isRemotePath(s.path)) assertGranted(s.path)
     const settings = await store.getSettings()
     const resolved = await resolveSource(s, settings)

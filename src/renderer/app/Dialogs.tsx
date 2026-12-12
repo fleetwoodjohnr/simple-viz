@@ -6,7 +6,7 @@ import * as P from '../state/project'
 import { allCommands, eventToShortcut, formatShortcut, getCommand, runCommand, shortcutFor, shortcutsFor } from './commands'
 import { EDITOR_SHORTCUTS } from './shortcuts'
 import { Btn, Kbd, Modal, Segmented, Switch, cx, inputCls } from '../ui'
-import { SheetPicker, ConnectDialog, RelinkDialog, RemoteDialog } from './Connect'
+import { SheetPicker, ConnectDialog, RelinkDialog, RemoteDialog, BudgetDialog } from './Connect'
 
 export const close = () => flushSync(() => set({ dialog: null }))
 
@@ -30,6 +30,8 @@ export function Dialogs() {
       return <RemoteDialog initial={d.provider} key={d.provider} />
     case 'connect-db':
       return <ConnectDialog kind={d.kind2} key={d.kind2} />
+    case 'connect-budget':
+      return <BudgetDialog />
     case 'relink':
       return <RelinkDialog sourceId={d.sourceId} />
     case 'prompt':

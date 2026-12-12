@@ -1,7 +1,7 @@
 // The Data workspace: sources and datasets on the left; the selected table's rows and column profile on the right.
 
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronRight, Database, FileSpreadsheet, FileText, FolderSearch, Layers, MoreHorizontal, Pencil, Plus, RefreshCw, Server, SquareTerminal, Trash2, Globe2, Network, Wand2, CalendarDays } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronRight, Database, FileSpreadsheet, FileText, FolderSearch, Layers, MoreHorizontal, Pencil, Plus, RefreshCw, Server, SquareTerminal, Trash2, Globe2, Network, Wand2, CalendarDays, Wallet } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useApp, set, get, toast } from '../state/store'
 import * as P from '../state/project'
@@ -23,6 +23,7 @@ import { newId } from '@/core/project/sviz'
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`
 
 function sourceIcon(s: Source) {
+  if (s.kind === 'simple-budget') return <Wallet className="size-4" />
   if (isServer(s.kind)) return <Server className="size-4" />
   if (s.kind === 'sqlite' || s.kind === 'duckdb') return <Database className="size-4" />
   if (s.kind === 'file' && isSheetFormat(s.format)) return <FileSpreadsheet className="size-4" />
@@ -67,6 +68,9 @@ export function DataView() {
               <MenuContent align="end">
                 <MenuItem icon={<FileSpreadsheet />} onSelect={() => void pickDataFiles()} data-testid="add-file">
                   File (Excel, CSV, Parquet…)
+                </MenuItem>
+                <MenuItem icon={<Wallet />} onSelect={() => set({ dialog: { kind: 'connect-budget' } })} data-testid="add-budget">
+                  Simple Budget (live)
                 </MenuItem>
                 <MenuItem icon={<FileSpreadsheet />} onSelect={() => runCommand('data.addVisual')} data-testid="add-visual">
                   Chart from Simple Budget (.svisual)
@@ -501,25 +505,32 @@ function SourceMenu({ s }: { s: Source }) {
         <MenuItem icon={<RefreshCw />} onSelect={() => P.refreshSources([s.id], true)}>
           Refresh now
         </MenuItem>
-        <SubMenu label="Refresh automatically" icon={<RefreshCw />}>
-          <MenuCheck checked={s.refresh.onOpen} onCheckedChange={(v) => setPolicy({ onOpen: !!v })}>
-            When the project opens
-          </MenuCheck>
-          {!isServer(s.kind) && !isRemotePath(s.path) && (
-            <MenuCheck checked={s.refresh.watch} onCheckedChange={(v) => setPolicy({ watch: !!v })}>
-              When the file changes
+        {s.kind === 'simple-budget' && (
+          <MenuItem icon={<Wallet />} onSelect={() => set({ dialog: { kind: 'connect-budget' } })} data-testid="budget-tables">
+            Choose tables or reconnect…
+          </MenuItem>
+        )}
+        {s.kind !== 'simple-budget' && (
+          <SubMenu label="Refresh automatically" icon={<RefreshCw />}>
+            <MenuCheck checked={s.refresh.onOpen} onCheckedChange={(v) => setPolicy({ onOpen: !!v })}>
+              When the project opens
             </MenuCheck>
-          )}
-          <MenuCheck checked={s.refresh.onFocus} onCheckedChange={(v) => setPolicy({ onFocus: !!v })}>
-            When I come back to Simple Viz
-          </MenuCheck>
-          <MenuSep />
-          {[0, 5, 15, 60].map((m) => (
-            <MenuCheck key={m} checked={s.refresh.everyMin === m} onCheckedChange={() => setPolicy({ everyMin: m })}>
-              {m ? `Every ${m} minutes` : 'Not on a timer'}
+            {!isServer(s.kind) && !isRemotePath(s.path) && (
+              <MenuCheck checked={s.refresh.watch} onCheckedChange={(v) => setPolicy({ watch: !!v })}>
+                When the file changes
+              </MenuCheck>
+            )}
+            <MenuCheck checked={s.refresh.onFocus} onCheckedChange={(v) => setPolicy({ onFocus: !!v })}>
+              When I come back to Simple Viz
             </MenuCheck>
-          ))}
-        </SubMenu>
+            <MenuSep />
+            {[0, 5, 15, 60].map((m) => (
+              <MenuCheck key={m} checked={s.refresh.everyMin === m} onCheckedChange={() => setPolicy({ everyMin: m })}>
+                {m ? `Every ${m} minutes` : 'Not on a timer'}
+              </MenuCheck>
+            ))}
+          </SubMenu>
+        )}
         {(s.kind === 'postgres' || s.kind === 'mysql') && (
           <MenuItem icon={<Server />} onSelect={() => P.updateSource(s.id, { mode: s.mode === 'live' ? 'extract' : 'live' })}>
             {s.mode === 'live' ? 'Switch to extract (local copy)' : 'Switch to live queries'}

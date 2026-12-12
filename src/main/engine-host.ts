@@ -15,6 +15,8 @@ export class EngineHost {
   private stopping = false
   private crashes: number[] = []
   private ready: Promise<void> | null = null
+  /** After the engine came back from a crash with the same project. */
+  onRestart: () => void = () => {}
   constructor(
     private web: () => WebContents | null,
     private onStatus: (s: SourceStatus[]) => void,
@@ -57,7 +59,7 @@ export class EngineHost {
 
   private async restart() {
     await this.start()
-    if (this.config) await this.request({ op: 'boot', config: this.config }).catch((e) => this.log('error', (e as Error).message))
+    if (this.config) await this.request({ op: 'boot', config: this.config }).then(() => this.onRestart(), (e) => this.log('error', (e as Error).message))
     this.web()?.send('engine:restart')
     this.connectRenderer()
   }

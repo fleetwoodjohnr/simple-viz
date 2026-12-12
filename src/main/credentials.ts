@@ -46,3 +46,9 @@ export async function getPassword(id: string): Promise<string | undefined> {
     return undefined
   }
 }
+
+/** Ids stored with this prefix (Simple Budget tokens: `budget-<profileId>`). */
+export async function idsWithPrefix(prefix: string): Promise<string[]> {
+  const ids = new Set([...Object.keys(await readAll()), ...session.keys()])
+  return [...ids].filter((id) => id.startsWith(prefix) && validId(id))
+}

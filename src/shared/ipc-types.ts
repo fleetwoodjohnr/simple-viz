@@ -134,6 +134,8 @@ export interface SimpleVizApi {
   onEngineRestart(cb: () => void): () => void
   /** Tables offered by a database, for the connection dialog. */
   connectionTables(draft: ConnectionDraft): Promise<string[]>
+  /** Connect → Simple Budget: pairs (Simple Budget asks the person) and lists the tables it offers. */
+  connectBudget(): Promise<{ profileId: string; profileLabel: string; datasets: { name: string; label: string; about: string }[]; relationships: { from: [string, string]; to: [string, string] }[] }>
   /** Store or delete (null) the password of a source in the OS keychain. */
   credentialSet(sourceId: string, password: string | null): Promise<void>
   credentialStatus(): Promise<{ backend: string; secure: boolean }>

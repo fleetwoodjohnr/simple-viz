@@ -25,7 +25,15 @@ before it reads any file, server or address it hasn't been allowed to read befor
 
 A chart can also go the other way: **Export → Publish for Simple Budget** writes its rows to a `.svisual` file that
 Simple Budget shows on a dashboard, and writes it again after each refresh that changes the data and each edit of the
-chart (see [SECURITY.md](SECURITY.md#files)).
+chart (see [SECURITY.md](SECURITY.md#files)). It isn't offered in a project that reads Simple Budget live.
+
+**Simple Budget (live).** Home or Add → **Simple Budget** reads Simple Budget's tables while it is open and unlocked,
+over the Simple Suite link ([SIMPLE_SUITE_LINK.md](SIMPLE_SUITE_LINK.md)). Simple Budget asks you to allow it the first
+time. Tables are read whole and kept in memory; when Simple Budget changes (a sync, an edit, a saved budget or goal,
+the pending setting), it says which tables changed and only those are read again. Money is exact (`DECIMAL(18,2)`), and
+`transactions` follows Simple Budget's pending setting; `transactions_all` has every transaction with its bank status.
+Tested by integration `budget` and e2e `budget` (against a stand-in for Simple Budget), and from Simple Budget's side by
+its own end-to-end test.
 
 Local files are watched: when a workbook is saved, the project refreshes (spreadsheet apps save by replacing the file;
 the folder is watched). Large files are fine — extracts live in a local DuckDB cache, and charts query aggregates.

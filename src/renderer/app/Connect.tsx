@@ -475,3 +475,89 @@ export function RelinkDialog({ sourceId }: { sourceId: string }) {
     </Modal>
   )
 }
+
+type BudgetOffer = Awaited<ReturnType<Window['simpleViz']['connectBudget']>>
+
+/** Connect → Simple Budget (docs/SIMPLE_SUITE_LINK.md): Simple Budget asks the person, then the tables to use. */
+export function BudgetDialog() {
+  const [offer, setOffer] = useState<BudgetOffer | null>(null)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [error, setError] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const connect = () => {
+    setError(null)
+    setWaiting(true)
+    window.simpleViz.connectBudget().then(
+      (o) => {
+        setOffer(o)
+        // Reconnecting keeps the project's tables; a first connect offers them all.
+        const reads = get().project?.sources.find((s) => s.kind === 'simple-budget')?.tables.map((t) => t.ref!)
+        setPicked(new Set(reads?.length ? reads : o.datasets.map((d) => d.name)))
+        setWaiting(false)
+      },
+      (e: Error) => {
+        setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+        setWaiting(false)
+      }
+    )
+  }
+  useEffect(connect, [])
+  const add = () => {
+    if (!offer) return
+    P.connectBudget(offer, offer.datasets.filter((d) => picked.has(d.name)).map((d) => d.name))
+    close()
+  }
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && close()}
+      title="Connect to Simple Budget"
+      description="Your transactions, accounts, budgets and more, live: charts update when Simple Budget changes. The data stays in memory here; it’s never saved in a project or a package."
+      width={540}
+      footer={
+        <>
+          <Btn onClick={close}>Cancel</Btn>
+          {offer ? (
+            <Btn variant="primary" disabled={!picked.size} onClick={add} data-testid="budget-add">
+              Add {picked.size || ''} tables
+            </Btn>
+          ) : (
+            <Btn variant="primary" disabled={waiting} onClick={connect} data-testid="budget-connect">
+              {waiting ? <Loader2 className="size-4 animate-spin" /> : null} Connect
+            </Btn>
+          )}
+        </>
+      }
+    >
+      {waiting && <p className="text-[13px] text-text-2" data-testid="budget-waiting">Switch to Simple Budget and choose Allow. Simple Budget must be open and unlocked.</p>}
+      {error && (
+        <p className="select-text text-[13px] text-danger" role="alert">
+          {error}
+        </p>
+      )}
+      {offer && (
+        <>
+          <p className="mb-2 text-[12.5px] text-text-2">
+            Connected to “{offer.profileLabel}”. Choose the tables to use; each becomes a table you can chart and query.
+          </p>
+          <div className="max-h-[50vh] overflow-y-auto rounded-lg border border-border">
+            {offer.datasets.map((d) => (
+              <label key={d.name} className="flex cursor-pointer items-start gap-2 border-b border-border px-3 py-2 last:border-0 hover:bg-hover">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 accent-[var(--accent)]"
+                  checked={picked.has(d.name)}
+                  onChange={(e) => setPicked((s) => (e.target.checked ? new Set([...s, d.name]) : new Set([...s].filter((x) => x !== d.name))))}
+                />
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium">{d.label}</span>
+                  <span className="block text-[12px] text-text-3">{d.about}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </>
+      )}
+    </Modal>
+  )
+}

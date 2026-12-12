@@ -142,7 +142,19 @@ export interface DbSource extends SourceBase {
   timeoutSec: number
 }
 
-export type Source = FileSource | DbSource
+/** Simple Budget's tables, read live over the Simple Suite link (docs/SIMPLE_SUITE_LINK.md). Kept in memory only:
+ *  never in the cache, a project file, a package or a published chart. */
+export interface BudgetSource extends SourceBase {
+  kind: 'simple-budget'
+  /** The Simple Budget profile this project reads; Simple Viz's token for it is in the system keychain. */
+  profileId: string
+  profileLabel: string
+  /** No file or address: the link finds Simple Budget itself. */
+  path?: never
+}
+
+export type Source = FileSource | DbSource | BudgetSource
+export const isBudgetSource = (s: Pick<Source, 'kind'>): s is BudgetSource => s.kind === 'simple-budget'
 /** A source on a database server (host, port, user…). */
 export const isServerSource = (s: Source): s is DbSource & { kind: ServerKind } => isServer(s.kind)
 

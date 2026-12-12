@@ -52,7 +52,7 @@ export interface EngineResponse {
 /** A source with everything resolved by main: absolute granted paths and the password from the OS keychain. */
 export interface ResolvedSource {
   id: string
-  kind: 'file' | DbKind
+  kind: 'file' | DbKind | 'simple-budget'
   format?: FileFormat
   path?: string
   header?: boolean
@@ -109,6 +109,9 @@ export type ControlRequest =
   | { op: 'sheets'; path: string; format: FileFormat; password?: string }
   /** Each table's cached copy as Parquet (for a portable package); returns the staged files by `sourceId__alias`. */
   | { op: 'package'; tables: { sourceId: string; ref?: string; alias: string }[] }
+  /** Simple Budget tables main read over the Simple Suite link: replaced in memory, never cached. */
+  | { op: 'budgetLoad'; sourceId: string; tables: { ref: string; columns: { name: string; type: string }[]; rows: unknown[][]; fingerprint: string }[] }
+  | { op: 'budgetStatus'; sourceId: string; state: 'checking' | 'error'; error?: string }
 
 export type ControlMessage = ControlRequest & { id: number }
 
