@@ -62,6 +62,7 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "simple-viz-to-budget-core": "github:fleetwoodjohnr/simple-viz-to-budget-core#v1.0.0",
     "sql-formatter": "^15.9.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
@@ -75,7 +76,6 @@
     "electron-updater": "6.8.10",
     "oracledb": "^6.10.0",
     "pg": "^8.23.1",
-    "simple-viz-to-budget-core": "file:../../simple-viz-to-budget-core",
     "tedious": "^20.3.8"
   }
 }

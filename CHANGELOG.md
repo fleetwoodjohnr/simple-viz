@@ -27,8 +27,8 @@
   it. Reading and writing them will be removed in 0.5.0.
 
 - **One engine with Simple Budget.** Charts, calculations, the SQL gate and the dashboard canvas now come from the
-  shared core, simple-viz-to-budget-core, which Simple Budget uses too: a dashboard computes and draws the same in
-  both apps.
+  shared core, simple-viz-to-budget-core 1.0.0 (pinned to its v1.0.0 tag and bundled into the app), which Simple
+  Budget uses too: a dashboard computes and draws the same in both apps.
 
 ## 0.3.0 — 2026-12-11
 
