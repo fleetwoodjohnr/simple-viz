@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 — 2026-12-13
+
+- **Add from Simple Budget.** File → **Add from Simple Budget…** (also **From Simple Budget…** under a dashboard's
+  Charts while editing) adds to the project you have open, instead of opening a new one. A Simple Budget dashboard,
+  one you made there or one published from here, becomes a new page. One of its charts goes on the dashboard
+  you're looking at, with its own accounts, categories and dates. Add it again with other filters to compare, say,
+  two accounts side by side. Each add is an independent copy; Undo takes it back. Simple Budget's **Open in Simple
+  Viz → Add to the open project** does the same for a whole dashboard. Simple Budget's own dashboards need Simple
+  Budget 0.4.1; with 0.4.0 only those published from here are offered.
+
 ## 0.4.0 — 2026-12-12
 
 - **Simple Budget, live.** Home and Add → **Simple Budget** connect to Simple Budget on this computer: Simple Budget
