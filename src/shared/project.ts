@@ -266,6 +266,18 @@ export const DATA_EXTENSIONS = [...Object.keys(FILE_FORMATS).filter((e) => e !==
 export const PROJECT_EXTENSION = 'sviz'
 
 /** A SQL identifier made from any name: `Sales Transactions 2024` → `sales_transactions_2024`. */
+/** Every name SQL can use in a project (source tables and datasets), lower case. */
+export function relationNames(p: Pick<Project, 'sources' | 'datasets'>): Set<string> {
+  return new Set([...p.sources.flatMap((s) => s.tables.map((t) => t.alias.toLowerCase())), ...p.datasets.map((d) => d.name.toLowerCase())])
+}
+
+/** An alias for `base` that isn't in `taken` (lower case). */
+export function uniqueAlias(base: string, taken: Set<string>): string {
+  let a = toAlias(base).slice(0, 56)
+  if (!taken.has(a)) return a
+  for (let i = 2; ; i++) if (!taken.has(`${a}_${i}`)) return `${a}_${i}`
+}
+
 export function toAlias(name: string): string {
   const base = name
     .normalize('NFKD')

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parsePackage } from 'simple-viz-to-budget-core/package/index'
 import type { Chart } from 'simple-viz-to-budget-core/types/charts'
 import type { Dashboard } from 'simple-viz-to-budget-core/types/dashboards'
-import { budgetPackage, projectFromPackage } from '@/core/project/budget-package'
+import { budgetPackage, mergePackage, projectFromPackage } from '@/core/project/budget-package'
 import { newProject } from '@/core/project/sviz'
 import { DEFAULT_REFRESH, type Project } from '@/shared/project'
 
@@ -66,5 +66,96 @@ describe('publishing to Simple Budget', () => {
     const again = budgetPackage(back, 'home', { appVersion: '0.4.0', relations: [relations[0], { ...relations[1], name: 'accounts' }] })
     expect(again.problems).toEqual([])
     expect(again.pkg.datasets.map((d) => d.name)).toEqual(['big_spend', 'accts'])
+  })
+})
+
+describe('adding from Simple Budget to the open project', () => {
+  const me = { profileId: 'prof-1', profileLabel: 'Me' }
+  /** A package as Simple Budget converts one of its own dashboards: two charts, a note, a calculated field. */
+  const native = () => {
+    const p = newProject('x')
+    p.charts.push(chart('c-t1', 'transactions', { name: 'Spending', enc: { x: [{ field: 'date' }], y: [{ field: 'Rate', agg: 'none' }], detail: [], tooltip: [] }, filters: [{ id: 'accounts', field: 'account', op: 'in', values: ['Checking'] }] }), chart('c-t2', 'accounts'))
+    p.calcs.push({ id: 'budget-r', dataset: 'transactions', name: 'Rate', formula: 'SUM([amount]) * 2' })
+    p.dashboards.push({ ...dash('main', ['c-t1', 'c-t2'], [{ id: 'cross-filter', kind: 'filter', source: '*', target: '*' }]), name: 'Overview', devices: { phone: { w: 400, h: 800, pos: { i0: { x: 0, y: 0, w: 400, h: 200 } } } } })
+    p.dashboards[0].items.push({ id: 't3', kind: 'text', text: 'Note', x: 0, y: 0, w: 100, h: 50 })
+    p.sources.push({ id: 'b', kind: 'simple-budget', name: 'x', profileId: 'prof-1', profileLabel: 'Me', tables: [{ alias: 'transactions', ref: 'transactions' }, { alias: 'accounts', ref: 'accounts' }], refresh: DEFAULT_REFRESH })
+    const { pkg } = budgetPackage(p, 'main', { appVersion: '0.4.0', relations: [relations[0], { ...relations[1], name: 'accounts' }] })
+    return pkg
+  }
+
+  it('adds a dashboard as a new page, under new ids, reading the project’s aliases', () => {
+    const p = project()
+    p.calcs.push({ id: 'k3', dataset: 'transactions', name: 'Rate', formula: 'SUM([amount])' })
+    const before = JSON.stringify(p)
+    const r = mergePackage(p, native(), me)
+    expect(JSON.stringify(p)).toBe(before)
+    const q = r.project
+    expect(q.dashboards.slice(0, 3)).toEqual(p.dashboards)
+    const page = q.dashboards.find((d) => d.id === r.page)!
+    expect(page.name).toBe('Overview')
+    // The project reads Simple Budget's accounts as accts: the charts follow.
+    const added = q.charts.slice(p.charts.length)
+    expect(added.map((c) => c.dataset)).toEqual(['transactions', 'accts'])
+    expect(q.sources.find((s) => s.kind === 'simple-budget')!.tables).toEqual(p.sources[0].tables)
+    expect(q.datasets).toEqual(p.datasets)
+    // Every reference follows the new ids; '*' stays.
+    expect(page.items.filter((i) => i.kind === 'chart').map((i) => i.chartId)).toEqual(added.map((c) => c.id))
+    expect(added.every((c) => !p.charts.some((x) => x.id === c.id))).toBe(true)
+    expect(page.actions).toMatchObject([{ kind: 'filter', source: '*', target: '*' }])
+    expect(Object.keys(page.devices!.phone!.pos)).toEqual([page.items[0].id])
+    // A calculated field of the same name but another formula is renamed, and so is its use.
+    const rate = q.calcs.find((c) => c.name === 'Rate (Simple Budget)')!
+    expect([rate.dataset, rate.formula]).toEqual(['transactions', 'SUM([amount]) * 2'])
+    expect(added[0].enc.y).toEqual([{ field: 'Rate (Simple Budget)', agg: 'none' }])
+    expect(added[0].filters).toEqual([{ id: 'accounts', field: 'account', op: 'in', values: ['Checking'] }])
+    expect(r.report).toEqual(['This project already has a calculated field “Rate”; the one from Simple Budget is “Rate (Simple Budget)”.'])
+  })
+
+  it('places a chart on the dashboard shown, in free space, as a new copy each time', () => {
+    const one = native()
+    one.dashboards[0].items = one.dashboards[0].items.filter((i) => i.chartId === 'c-t1')
+    const p = project()
+    const a = mergePackage(p, one, me, 'home')
+    const b = mergePackage(a.project, one, me, 'home')
+    expect([a.page, b.page]).toEqual(['home', 'home'])
+    const home = b.project.dashboards.find((d) => d.id === 'home')!
+    expect(b.project.dashboards.length).toBe(p.dashboards.length)
+    expect(home.actions).toEqual(p.dashboards[0].actions)
+    const [first, second] = home.items.slice(1)
+    expect(new Set([first.id, second.id, first.chartId, second.chartId]).size).toBe(4)
+    expect(b.project.charts.slice(-2).map((c) => c.name)).toEqual(['Spending', 'Spending 2'])
+    // Not on top of what's there.
+    const overlap = (x: typeof first, y: typeof first) => x.x < y.x + y.w && y.x < x.x + x.w && x.y < y.y + y.h && y.y < x.y + x.h
+    expect(overlap(first, home.items[0]) || overlap(second, home.items[0]) || overlap(first, second)).toBe(false)
+    // The same calculated field is reused, not added again.
+    expect(b.project.calcs.filter((c) => c.name.startsWith('Rate')).length).toBe(1)
+  })
+
+  it('puts a chart below everything when the dashboard is full, and the dashboard grows', () => {
+    const one = native()
+    one.dashboards[0].items = [{ ...one.dashboards[0].items[0], w: 600, h: 380 }]
+    const p = project()
+    p.dashboards[0] = { ...p.dashboards[0], size: { mode: 'fixed', w: 640, h: 420 }, items: [{ id: 'i0', kind: 'chart', chartId: 'c1', x: 0, y: 0, w: 640, h: 420 }] }
+    const home = mergePackage(p, one, me, 'home').project.dashboards[0]
+    const added = home.items[1]
+    expect([added.x, added.w, added.h]).toEqual([16, 600, 384])
+    expect(added.y).toBeGreaterThanOrEqual(420)
+    expect(home.size.h).toBeGreaterThanOrEqual(added.y + added.h)
+    // A tiled one is tiled again: nothing overlaps.
+    const tiled = mergePackage({ ...p, dashboards: [{ ...p.dashboards[0], tiled: true }, ...p.dashboards.slice(1)] }, one, me, 'home').project.dashboards[0]
+    const [a, b] = tiled.items
+    expect(a.y + a.h <= b.y || b.y + b.h <= a.y || a.x + a.w <= b.x || b.x + b.w <= a.x).toBe(true)
+  })
+
+  it('adds the tables to a project that doesn’t read them, under free names', () => {
+    const p = newProject('Mine')
+    p.sources.push({ id: 'f', kind: 'file', format: 'csv', name: 't.csv', path: '/home/u/t.csv', tables: [{ alias: 'transactions' }], refresh: DEFAULT_REFRESH })
+    const { project: q, page } = mergePackage(p, native(), me)
+    const src = q.sources.find((s) => s.kind === 'simple-budget')!
+    expect(src.tables).toEqual([{ alias: 'transactions_2', ref: 'transactions' }, { alias: 'accounts', ref: 'accounts' }])
+    expect(q.charts.map((c) => c.dataset)).toEqual(['transactions_2', 'accounts'])
+    expect(q.calcs.map((c) => c.dataset)).toEqual(['transactions_2'])
+    expect(page).toBe(q.dashboards[0].id)
+    expect(() => mergePackage(q, native(), { profileId: 'other', profileLabel: 'Other' })).toThrow('another Simple Budget profile')
   })
 })

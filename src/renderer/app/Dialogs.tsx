@@ -7,7 +7,7 @@ import { allCommands, eventToShortcut, formatShortcut, getCommand, runCommand, s
 import { EDITOR_SHORTCUTS } from './shortcuts'
 import { Btn, Kbd, Modal, Segmented, Switch, cx, inputCls } from '../ui'
 import { SheetPicker, ConnectDialog, RelinkDialog, RemoteDialog, BudgetDialog } from './Connect'
-import { OpenBudgetDialog, PublishBudgetDialog } from './BudgetDashboards'
+import { AddBudgetDialog, OpenBudgetDialog, PublishBudgetDialog } from './BudgetDashboards'
 
 export const close = () => flushSync(() => set({ dialog: null }))
 
@@ -37,6 +37,8 @@ export function Dialogs() {
       return <PublishBudgetDialog dashId={d.dashId} />
     case 'open-budget':
       return <OpenBudgetDialog />
+    case 'add-budget':
+      return <AddBudgetDialog />
     case 'relink':
       return <RelinkDialog sourceId={d.sourceId} />
     case 'prompt':

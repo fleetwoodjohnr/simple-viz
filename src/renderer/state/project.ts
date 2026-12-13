@@ -4,14 +4,14 @@
 import { get, set, toast } from './store'
 import { describe, holdRequestsUntil, onEngineConnected } from './engine'
 import { newProject as blankProject, newId, packProject, unpackProject } from '@/core/project/sviz'
-import { DEFAULT_REFRESH, FILE_FORMATS, PROJECT_EXTENSION, isBudgetSource, isRemotePath, isSheetFormat, toAlias, type BudgetSource, type Dataset, type FileSource, type Model, type Project, type Source } from '@/shared/project'
+import { DEFAULT_REFRESH, FILE_FORMATS, PROJECT_EXTENSION, isBudgetSource, isRemotePath, isSheetFormat, relationNames, toAlias, uniqueAlias, type BudgetSource, type Dataset, type FileSource, type Model, type Project, type Source } from '@/shared/project'
 import { modelProblems } from 'simple-viz-to-budget-core/query/model'
 import { coerceParam } from 'simple-viz-to-budget-core/types/charts'
 import { setFormula } from 'simple-viz-to-budget-core/calc/compile'
-import type { OpenedFile, RecoveryEntry } from '@/shared/ipc-types'
+import type { BudgetFilters, OpenedFile, RecoveryEntry } from '@/shared/ipc-types'
 import { parsePackage } from 'simple-viz-to-budget-core/package/index'
-import { setDash } from 'simple-viz-to-budget-core/react/store'
-import { budgetPackage, projectFromPackage } from '@/core/project/budget-package'
+import { setDash, useDash } from 'simple-viz-to-budget-core/react/store'
+import { budgetPackage, mergePackage, projectFromPackage } from '@/core/project/budget-package'
 import type { SourceStatus } from '@/shared/engine-protocol'
 
 const api = () => window.simpleViz
@@ -308,6 +308,34 @@ export async function openBudgetDashboard(id: string) {
 }
 
 /**
+ * Adds a dashboard from Simple Budget to the open project (a new one if none is open): one it keeps (`published`),
+ * or one of its own (`native`), whole as a new page, or one of its charts (`tile`) on the dashboard shown, with the
+ * filters chosen here. Each add is a new copy; Undo takes it back. Returns what may need a look (what Simple Budget
+ * couldn't carry over, names changed here), or null if it wasn't added (the error is shown).
+ */
+export async function addFromBudget(ref: { published: string } | { native: string; tile?: string; filters?: BudgetFilters }): Promise<string[] | null> {
+  try {
+    const profile = get().project?.sources.find(isBudgetSource)?.profileId ?? null
+    const r = 'published' in ref ? await api().budgetDashboard(profile, ref.published) : await api().budgetConvert(profile, ref.native, ref.tile ?? null, ref.filters ?? null)
+    const { pkg } = parsePackage(r.result.body)
+    if (!get().project) load(blankProject(pkg.name), null, true)
+    const p = get().project!
+    const active = useDash.getState().active
+    const onto = 'tile' in ref && ref.tile ? (p.dashboards.find((d) => d.id === active) ?? p.dashboards[0])?.id : undefined
+    const m = mergePackage(p, pkg, r, onto)
+    edit(() => m.project, { engine: true })
+    set({ workspace: 'dashboards' })
+    setDash({ active: m.page, mode: 'view', selected: [] })
+    const where = onto ? `to “${m.project.dashboards.find((d) => d.id === onto)!.name}”` : 'as a new page'
+    toast(`Added “${pkg.name}” from Simple Budget ${where}.`, 'success')
+    return [...('report' in r.result ? (r.result.report as string[]) : []), ...m.report]
+  } catch (e) {
+    toast(ipcMessage(e), 'error')
+    return null
+  }
+}
+
+/**
  * Publishes a dashboard (and those it opens) to Simple Budget. Returns what stops it, the conflict when Simple Budget
  * has a newer revision than this project's, or nothing once published (the project then links to it).
  */
@@ -437,15 +465,8 @@ export async function discardRecovery(id: string) {
 // ---------------------------------------------------------------- sources and datasets
 
 /** Every name SQL can use in this project (source tables and datasets), lower case. */
-export function usedNames(p: Project = get().project!): Set<string> {
-  return new Set([...p.sources.flatMap((s) => s.tables.map((t) => t.alias.toLowerCase())), ...p.datasets.map((d) => d.name.toLowerCase())])
-}
-
-export function uniqueAlias(base: string, taken: Set<string>): string {
-  let a = toAlias(base).slice(0, 56)
-  if (!taken.has(a)) return a
-  for (let i = 2; ; i++) if (!taken.has(`${a}_${i}`)) return `${a}_${i}`
-}
+export const usedNames = (p: Project = get().project!): Set<string> => relationNames(p)
+export { uniqueAlias }
 
 
 /** Adds data files: flat files directly, spreadsheets through the sheet picker (all sheets if there is one). */

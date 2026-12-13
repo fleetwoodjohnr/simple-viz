@@ -206,6 +206,9 @@ function Palette({ d }: { d: Dashboard }) {
         ))}
         {!charts.length && <li className="px-1.5 text-[12px] text-text-3">Build charts in the Charts workspace first.</li>}
       </ul>
+      <button onClick={() => set({ dialog: { kind: 'add-budget' } })} className="mt-1 flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-[12.5px] text-text-2 hover:bg-hover hover:text-text" data-testid="palette-add-budget">
+        <Plus className="size-3.5" /> From Simple Budget…
+      </button>
       <div className="px-1 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-text-3">Objects</div>
       <div className="grid grid-cols-2 gap-1">
         <PaletteBtn icon={<Type />} label="Text" onClick={() => add({ kind: 'text', w: 320, h: 48, text: 'Title', textStyle: { size: 20, bold: true } })} testid="add-text" />

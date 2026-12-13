@@ -60,7 +60,9 @@ socket (a named pipe on Windows) only this user can open, found through a discov
   (`src/core/project/budget-package.ts`). Simple Budget checks it again in full before keeping it, and runs it in its
   own locked-down engine. **Open from Simple Budget** and `--budget-dashboard=<id>` (one argument, so an id can't
   pass for an option; ids start with a letter or digit) read a package back; it becomes a project like any other,
-  reading the same profile.
+  reading the same profile. **Add from Simple Budget** and `--budget-add=<id>` (the same check) read one the same
+  way, or one of Simple Budget's own dashboards (`dashboards.native`, `dashboards.convert`), into the open project.
+  The filters sent with a chart are checked for shape and size here and again, by value, in Simple Budget.
 
 `tests/integration/budget.test.ts` checks the engine side (exact money, refused names and values, nothing in the
 cache or a package); `tests/e2e/budget.spec.ts` drives the whole path against a stand-in that speaks Simple Budget's

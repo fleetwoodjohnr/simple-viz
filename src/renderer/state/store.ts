@@ -17,6 +17,7 @@ export type Dialog =
   | { kind: 'connect-budget' }
   | { kind: 'publish-budget'; dashId: string }
   | { kind: 'open-budget' }
+  | { kind: 'add-budget' }
   | { kind: 'connect-remote'; provider?: 'gsheets' }
   | { kind: 'sheet-picker'; path: string; sourceId?: string }
   | { kind: 'relink'; sourceId: string }

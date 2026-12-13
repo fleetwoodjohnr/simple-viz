@@ -8,7 +8,7 @@ import { packProject, migrate } from '../core/project/sviz'
 import { DATA_EXTENSIONS, FILE_FORMATS, PROJECT_EXTENSION, SERVER, extractOnly, isBudgetSource, isServer, isServerSource, isRemotePath, isSheetFormat, odbcProblem, type BudgetSource, type Project, type Source } from '../shared/project'
 import * as store from './store'
 import * as creds from './credentials'
-import { BudgetLink, isBudgetDashboardId, isBudgetDataset, isBudgetProfile } from './budget-link'
+import { BudgetLink, isBudgetDashboardId, isBudgetDataset, isBudgetFilters, isBudgetProfile, isBudgetTileId } from './budget-link'
 import { BudgetSources, pairWithBudget } from './budget-source'
 import { EngineHost } from './engine-host'
 import { watchFiles } from './watch'
@@ -61,17 +61,23 @@ function filesFromArgv(argv: string[]): string[] {
   return argv.slice(app.isPackaged ? 1 : 2).filter((a) => !a.startsWith('-') && isAbs(path.resolve(a)) && OPEN_EXTENSIONS.includes(extOf(a)))
 }
 
-/** --budget-dashboard=<id>: Simple Budget's "Edit in Simple Viz". One token, so an id can't pass for an option. */
-function budgetDashboardFromArgv(argv: string[]): string | null {
-  const a = argv.find((x) => x.startsWith('--budget-dashboard='))
-  const id = a?.slice('--budget-dashboard='.length)
+/**
+ * Simple Budget's "Edit in Simple Viz" (--budget-dashboard=<id>: opens it as a project) and "Add to the open project"
+ * (--budget-add=<id>). One token each, so an id can't pass for an option.
+ */
+function budgetArg(argv: string[], flag: 'budget-dashboard' | 'budget-add'): string | null {
+  const id = argv.find((x) => x.startsWith(`--${flag}=`))?.slice(flag.length + 3)
   return isBudgetDashboardId(id) ? id : null
 }
-let pendingBudgetDashboard: string | null = null
-function openBudgetDashboard(id: string | null) {
+const pendingBudget: [string, string][] = []
+function toWindow(channel: 'app:budget-dashboard' | 'app:budget-add', id: string | null) {
   if (!id) return
-  if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send('app:budget-dashboard', id)
-  else pendingBudgetDashboard = id
+  if (mainWindow && !mainWindow.webContents.isLoading()) mainWindow.webContents.send(channel, id)
+  else pendingBudget.push([channel, id])
+}
+function fromBudget(argv: string[]) {
+  toWindow('app:budget-dashboard', budgetArg(argv, 'budget-dashboard'))
+  toWindow('app:budget-add', budgetArg(argv, 'budget-add'))
 }
 
 /** Project files arrive with their bytes; data files only as granted paths (the engine reads them). */
@@ -327,8 +333,7 @@ function createWindow(settings: Settings) {
     // Every (re)load of the page gets a fresh port to the engine.
     void engine.start().then(() => engine.connectRenderer())
     if (pendingOpen.length) void sendOpenFiles(pendingOpen.splice(0))
-    if (pendingBudgetDashboard) mainWindow?.webContents.send('app:budget-dashboard', pendingBudgetDashboard)
-    pendingBudgetDashboard = null
+    for (const [channel, id] of pendingBudget.splice(0)) mainWindow?.webContents.send(channel, id)
   })
 }
 
@@ -362,6 +367,7 @@ function buildMenu() {
         { label: 'New Project', click: send('file.new') },
         { label: 'Open…', click: send('file.open') },
         { label: 'Open from Simple Budget…', click: send('file.openBudget') },
+        { label: 'Add from Simple Budget…', click: send('file.addBudget') },
         { type: 'separator' },
         { label: 'Save', click: send('file.save') },
         { label: 'Save As…', click: send('file.saveAs') },
@@ -588,6 +594,12 @@ function registerIpc() {
     if (!isBudgetDashboardId(id)) throw new Error('Invalid dashboard')
     return withBudget(profileId, (l) => l.dashboards<{ body: string }>('get', { dashboard: id })).then(async (r) => (await addTrust([`budget:${r.profileId}`]), r))
   })
+  handle('budget:native', (_e, profileId: unknown) => withBudget(profileId, (l) => l.dashboards('native')))
+  handle('budget:convert', (_e, profileId: unknown, id: unknown, tile: unknown, filters: unknown) => {
+    if (!isBudgetDashboardId(id) || (tile !== null && !isBudgetTileId(tile))) throw new Error('Invalid dashboard')
+    if (filters !== null && !isBudgetFilters(filters)) throw new Error('Invalid filters')
+    return withBudget(profileId, (l) => l.dashboards<{ body: string; report: string[] }>('convert', { dashboard: id, tile, filters })).then(async (r) => (await addTrust([`budget:${r.profileId}`]), r))
+  })
   handle('examples:open', () => openExample())
   handle('project:package', async (_e, tables: unknown) => {
     if (!Array.isArray(tables) || tables.length > 2000 || !tables.every((t) => t && isId(t.sourceId) && isName(t.alias) && (t.ref === undefined || (typeof t.ref === 'string' && t.ref.length <= 500)))) throw new Error('Invalid tables')
@@ -689,7 +701,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_e, argv) => {
     void sendOpenFiles(filesFromArgv(argv))
-    openBudgetDashboard(budgetDashboardFromArgv(argv))
+    fromBudget(argv)
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore()
       mainWindow.focus()
@@ -706,7 +718,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     buildMenu()
     pendingOpen.push(...filesFromArgv(process.argv))
-    pendingBudgetDashboard = budgetDashboardFromArgv(process.argv)
+    fromBudget(process.argv)
     void engine.start()
     createWindow(await store.getSettings())
     scheduleUpdateCheck(() => mainWindow)

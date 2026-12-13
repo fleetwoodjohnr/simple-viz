@@ -145,6 +145,7 @@ export function App() {
     const offs = [
       api.onOpenFiles((f) => void P.openFiles(f)),
       api.onBudgetDashboard((id) => void P.openBudgetDashboard(id)),
+      api.onBudgetAdd((id) => void P.addFromBudget({ native: id }).then((notes) => notes?.length && set({ dialog: { kind: 'message', title: 'Not everything carried over', body: notes.join('\n') } }))),
       api.onCloseRequest(() => P.requestQuit()),
       api.onMenuCommand((id) => void runCommand(id)),
       api.onEngineStatus((s) => P.onEngineStatus(s)),

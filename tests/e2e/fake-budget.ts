@@ -24,6 +24,10 @@ export class FakeBudget {
   log: string[] = []
   /** Published dashboards: id → each revision's package (Simple Budget checks them with the shared core). */
   dashboards = new Map<string, { revision: number; savedBy: string; packages: Record<string, unknown>[]; resetViewers?: boolean }>()
+  /** Its own dashboards' convert requests, as received (dashboard, tile, filters). */
+  converts: { dashboard: unknown; tile: unknown; filters: unknown }[] = []
+  /** Without `dashboards.native` and `dashboards.convert`, as Simple Budget 0.4.0: it closes the link when asked. */
+  old = false
   tables: Record<string, Table> = {
     transactions: {
       columns: [
@@ -117,6 +121,22 @@ export class FakeBudget {
       const d = this.dashboards.get(String(m.dashboard))
       if (!d) return fail('not_found', 'That dashboard isn’t in Simple Budget.')
       return ok({ id: m.dashboard, name: d.packages.at(-1)!.name, revision: d.revision, updatedAt: '', savedBy: d.savedBy, home: false, body: JSON.stringify(d.packages.at(-1)) })
+    }
+    if ((m.op === 'dashboards.native' || m.op === 'dashboards.convert') && this.old) return void c.socket.destroy()
+    if (m.op === 'dashboards.native')
+      return ok({ dashboards: [{ id: 'overview', name: 'Overview', charts: [{ id: 't1', title: 'Spending by merchant', type: 'bar' }, { id: 't2', title: 'Balance', type: 'kpi' }] }], accounts: ['Card', 'Checking'], categories: ['Food', 'Uncategorized'], ranges: [{ id: 'this_month', label: 'This month' }] })
+    if (m.op === 'dashboards.convert') {
+      // As Simple Budget converts one of its dashboards, or one chart of it (filters become the charts' own).
+      this.converts.push({ dashboard: m.dashboard, tile: m.tile ?? null, filters: m.filters ?? null })
+      if (m.dashboard !== 'overview') return fail('invalid', 'Simple Budget has no such dashboard.')
+      const f = (m.filters ?? {}) as { accounts?: string[] }
+      const charts = [
+        { id: 'c-t1', name: 'Spending by merchant', dataset: 'transactions', type: 'bar', enc: { x: [{ field: 'merchant' }], y: [{ field: 'spending', agg: 'sum' }], detail: [], tooltip: [] }, filters: f.accounts ? [{ id: 'accounts', field: 'account_id', op: 'in', values: f.accounts }] : [], options: {}, updatedAt: 1 },
+        { id: 'c-t2', name: 'Balance', dataset: 'accounts', type: 'kpi', enc: { x: [], y: [{ field: 'balance', agg: 'sum' }], detail: [], tooltip: [] }, filters: [], options: {}, updatedAt: 1 }
+      ].filter((c) => !m.tile || c.id === `c-${String(m.tile)}`)
+      const items = charts.map((c, i) => ({ id: c.id.slice(2), kind: 'chart', chartId: c.id, showTitle: true, x: i * 600, y: 0, w: 600, h: 380 }))
+      const pkg = { format: 'simple-viz-dashboard', schemaVersion: 1, id: crypto.randomUUID(), revision: 1, name: m.tile ? charts[0].name : 'Overview', createdAt: 1, updatedAt: 1, app: { name: 'Simple Budget', version: '0.5.0' }, engine: { version: '1.0.0', requires: '1.0.0' }, home: 'main', dashboards: [{ id: 'main', name: 'Overview', size: { mode: 'fit', w: 1200, h: 640 }, items, actions: [{ id: 'cross-filter', kind: 'filter', source: '*', target: '*' }], updatedAt: 1 }], charts, calcs: [], params: [], hierarchies: [], datasets: [], models: [], maps: [], requires: { source: 'simple-budget', tables: [...new Set(charts.map((c) => c.dataset))].map((name) => ({ name, columns: [] })) } }
+      return ok({ body: JSON.stringify(pkg), report: [`“${m.tile ? charts[0].name : 'Net worth'}”: the comparison with another period has no equivalent and was left out.`] })
     }
     if (m.op === 'subscribe') {
       for (const d of (m.datasets as string[]) ?? []) c.subs.add(d)

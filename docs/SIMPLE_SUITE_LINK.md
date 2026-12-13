@@ -139,6 +139,8 @@ Simple Budget keeps it and shows it with its own engine, so it works without Sim
 | `dashboards.history` | `dashboard` | `[{ revision, name, savedAt, savedBy }]`, newest first, the latest 50 |
 | `dashboards.restore` | `dashboard`, `revision` | as `put`: the old revision becomes a new one |
 | `dashboards.delete` | `dashboard` | `{}` |
+| `dashboards.native` | | Simple Budget's own dashboards (made in its chart builder): `{ dashboards: [{ id, name, charts: [{ id, title, type }] }], accounts, categories, ranges: [{ id, label }] }` |
+| `dashboards.convert` | `dashboard`, `tile` (optional: one chart), `filters` (optional: `{ accounts, categories, range }`) | `{ body, report }`: the dashboard, or that chart, as a package (JSON text), and what has no equivalent in it |
 
 * **Ids.** A package's `id` is 8 to 64 letters, digits and dashes, starting with a letter or digit. The argument is
   `dashboard`, not `id`, which every frame already uses.
@@ -158,6 +160,14 @@ Simple Budget keeps it and shows it with its own engine, so it works without Sim
 
 After `put`, `restore` or `delete`, Simple Budget shows the change at once. Its "Edit in Simple Viz" starts Simple
 Viz with one argument, `--budget-dashboard=<id>`, and Simple Viz opens it with `dashboards.get`.
+
+`native` and `convert` are how an app adds Simple Budget's own dashboards and charts to a project it has open. The
+window converts them as its "Open in Simple Viz" does; nothing is kept in Simple Budget. In `convert`, `filters`
+replace the dashboard's: `accounts` and `categories` (names from `native`, 500 at most) when any are given, the
+dates when `range` is given (one of `native`'s `ranges` ids, or `null` for each chart's own). They become the
+charts' own filters. Simple Budget's "Open in Simple Viz → Add to the open project" starts Simple Viz with one
+argument, `--budget-add=<id>`, and Simple Viz adds that dashboard with `dashboards.convert`. Both requests are new
+in Simple Budget 0.4.1; 0.4.0 closes the connection when it gets one, as it does for any request it doesn't know.
 
 ## Events
 

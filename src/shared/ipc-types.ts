@@ -141,6 +141,12 @@ export interface SimpleVizApi {
   budgetDashboard(profileId: string | null, id: string): Promise<BudgetReply<BudgetDashboardSummary & { body: string }>>
   /** Simple Budget asked to edit one of its dashboards here (--budget-dashboard=<id>). */
   onBudgetDashboard(cb: (id: string) => void): () => void
+  /** Simple Budget's own dashboards (made in its chart builder), their charts and the choices for a chart's filters. */
+  budgetNative(profileId: string | null): Promise<BudgetReply<BudgetNative>>
+  /** One of them, or one of its charts (`tile`) with filters chosen here, as a dashboard package. */
+  budgetConvert(profileId: string | null, id: string, tile: string | null, filters: BudgetFilters | null): Promise<BudgetReply<{ body: string; report: string[] }>>
+  /** Simple Budget asked to add one of its dashboards to the open project (--budget-add=<id>). */
+  onBudgetAdd(cb: (id: string) => void): () => void
   connectBudget(): Promise<{ profileId: string; profileLabel: string; datasets: { name: string; label: string; about: string }[]; relationships: { from: [string, string]; to: [string, string] }[] }>
   /** Store or delete (null) the password of a source in the OS keychain. */
   credentialSet(sourceId: string, password: string | null): Promise<void>
@@ -183,6 +189,21 @@ export interface BudgetReply<T> {
   profileId: string
   profileLabel: string
   result: T
+}
+
+export interface BudgetNative {
+  dashboards: { id: string; name: string; charts: { id: string; title: string; type: string }[] }[]
+  accounts: string[]
+  categories: string[]
+  ranges: { id: string; label: string }[]
+}
+
+/** A chart's own filters, chosen when it's added: they replace the Simple Budget dashboard's. Unset: as there. */
+export interface BudgetFilters {
+  accounts?: string[]
+  categories?: string[]
+  /** One of BudgetNative's ranges, or null for the chart's own dates. */
+  range?: string | null
 }
 
 export interface BudgetDashboardSummary {

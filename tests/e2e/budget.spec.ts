@@ -196,6 +196,58 @@ test('Simple Budget’s “Edit in Simple Viz” opens its dashboard', async () 
   await quit(second.app)
 })
 
+test('Simple Budget’s dashboards and charts are added to the open project, a chart again and again with its own filters', async () => {
+  // Paired before (the token is in the keychain).
+  const { app, page, userData } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await page.getByTestId('start-budget').click()
+  await page.getByTestId('budget-add').click()
+  await quit(app)
+  // Simple Budget's "Open in Simple Viz → Add to the open project": with nothing open, a project with it as a page.
+  const { app: app2, page: page2 } = await launch({ userData, env: { SIMPLE_SUITE_DIR: budget.dir }, args: ['--budget-add=overview'] })
+  const sv = () => page2.evaluate(() => { const g = (window as any).__sv.get(); return { workspace: g.workspace, dashboards: g.project?.dashboards.map((d: any) => [d.name, d.items.map((i: any) => i.chartId)]), charts: g.project?.charts.map((c: any) => [c.id, c.name, c.dataset, c.filters]), links: g.project?.budgetLinks ?? null } })
+  await expect.poll(async () => (await sv()).dashboards?.length).toBe(1)
+  await page2.getByRole('button', { name: 'OK' }).click() // what didn't carry over
+  let p = await sv()
+  expect(p.workspace).toBe('dashboards')
+  expect(p.charts.map((c: any) => c[1])).toEqual(['Spending by merchant', 'Balance'])
+  expect(p.dashboards[0][1]).toEqual(p.charts.map((c: any) => c[0]))
+  expect(p.links).toBeNull()
+  // Add from Simple Budget: one chart onto that dashboard, twice, each with its own accounts.
+  await page2.evaluate(() => (window as any).__sv.runCommand('file.addBudget'))
+  await page2.getByTestId('budget-add-chart-Spending by merchant').click()
+  for (const account of ['Card', 'Checking']) {
+    await page2.getByRole('group', { name: 'Accounts' }).getByLabel(account).check()
+    await page2.getByTestId('budget-add-chart-go').click()
+    // What didn't carry over is shown in the dialog, which stays open for the next add.
+    await expect(page2.getByTestId('budget-add-notes')).toContainText('comparison')
+    await page2.getByRole('group', { name: 'Accounts' }).getByLabel(account).uncheck()
+  }
+  await expect.poll(async () => (await sv()).charts.length).toBe(4)
+  p = await sv()
+  expect(p.dashboards.length).toBe(1)
+  expect(p.dashboards[0][1].length).toBe(4)
+  expect(p.charts.slice(2).map((c: any) => [c[1], c[3][0].values])).toEqual([['Spending by merchant 2', ['Card']], ['Spending by merchant 3', ['Checking']]])
+  expect(budget.converts.slice(1)).toEqual([
+    { dashboard: 'overview', tile: 't1', filters: { accounts: ['Card'] } },
+    { dashboard: 'overview', tile: 't1', filters: { accounts: ['Checking'] } }
+  ])
+  // Undo takes the last one back.
+  await page2.evaluate(() => (window as any).__sv.P.undo())
+  expect((await sv()).charts.length).toBe(3)
+  await quit(app2)
+})
+
+test('an older Simple Budget still offers what was published to it', async () => {
+  budget.old = true
+  const { app, page } = await launch({ env: { SIMPLE_SUITE_DIR: budget.dir } })
+  await page.getByTestId('start-budget').click()
+  await page.getByTestId('budget-add').click()
+  await page.evaluate(() => (window as any).__sv.runCommand('file.addBudget'))
+  await expect(page.getByRole('dialog')).toContainText('Update Simple Budget to add its own dashboards and charts here.')
+  await expect(page.getByRole('dialog')).toContainText('Published from Simple Viz')
+  await quit(app)
+})
+
 test('a dashboard file (.simpleviz) opens with Simple Budget’s data, as a new dashboard there', async () => {
   const file = path.join(tempDir(), 'Bills.simpleviz')
   writeFileSync(file, JSON.stringify({ format: 'simple-viz-dashboard', schemaVersion: 1, id: 'dash-in-a-file', revision: 4, name: 'Bills', createdAt: 1, updatedAt: 1, app: { name: 'Simple Budget', version: '0.4.0' }, engine: { version: '1.0.0', requires: '1.0.0' }, home: 'd1', dashboards: [{ id: 'd1', name: 'Bills', size: { mode: 'fit', w: 1200, h: 800 }, items: [], actions: [], updatedAt: 1 }], charts: [], calcs: [], params: [], hierarchies: [], datasets: [], models: [], maps: [], requires: { source: 'simple-budget', tables: [{ name: 'accounts', columns: [{ name: 'id', type: 'VARCHAR' }] }] } }))

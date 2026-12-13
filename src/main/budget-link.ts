@@ -160,6 +160,15 @@ export const isBudgetProfile = (s: unknown): s is string => typeof s === 'string
 /** A Simple Budget table name: it becomes a table in the engine's `budget` catalog. */
 /** A dashboard's id in Simple Budget (as dashboard packages have them). */
 export const isBudgetDashboardId = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{7,63}$/.test(s)
+/** A chart's id on a Simple Budget dashboard. */
+export const isBudgetTileId = (s: unknown): s is string => typeof s === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(s)
+/** A chart's own filters as the renderer sends them (Simple Budget checks the names and dates itself). */
+export const isBudgetFilters = (f: unknown): boolean => {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return false
+  const { accounts, categories, range, ...rest } = f as Record<string, unknown>
+  const names = (v: unknown) => v === undefined || (Array.isArray(v) && v.length <= 500 && v.every((x) => typeof x === 'string' && x.length <= 100))
+  return !Object.keys(rest).length && names(accounts) && names(categories) && (range === undefined || range === null || (typeof range === 'string' && range.length <= 30))
+}
 export const isBudgetDataset = (s: unknown): s is string => typeof s === 'string' && /^[a-z][a-z0-9_]{0,59}$/.test(s)
 const isProfileId = isBudgetProfile
 
@@ -251,8 +260,8 @@ export class BudgetLink {
     return { columns: first.columns, rows, fingerprint: first.fingerprint }
   }
 
-  /** Simple Budget's dashboards: list, get or put (publish). Needs the `dashboards` scope. */
-  dashboards<T>(op: 'list' | 'get' | 'put', args: Record<string, unknown> = {}): Promise<T> {
+  /** Simple Budget's dashboards: list, get or put (publish); native and convert: its own (chart builder) ones. Needs the `dashboards` scope. */
+  dashboards<T>(op: 'list' | 'get' | 'put' | 'native' | 'convert', args: Record<string, unknown> = {}): Promise<T> {
     return this.need().request<T>(`dashboards.${op}`, args)
   }
 

@@ -7,10 +7,11 @@
 
 import { compat, ENGINE_VERSION, PACKAGE_FORMAT, PACKAGE_SCHEMA, type DashboardPackage } from 'simple-viz-to-budget-core/package/index'
 import { tableSource, type Model } from 'simple-viz-to-budget-core/types/model'
-import type { Chart } from 'simple-viz-to-budget-core/types/charts'
-import type { Dashboard } from 'simple-viz-to-budget-core/types/dashboards'
+import type { CalcField, Chart } from 'simple-viz-to-budget-core/types/charts'
+import type { DashItem, Dashboard } from 'simple-viz-to-budget-core/types/dashboards'
+import { findSlot, snap, tileItems } from 'simple-viz-to-budget-core/dashboard'
 import type { RelationInfo } from 'simple-viz-to-budget-core/types/engine'
-import { isBudgetSource, PROJECT_SCHEMA_VERSION, type BudgetLink, type Dataset, type Project } from '../../shared/project'
+import { isBudgetSource, PROJECT_SCHEMA_VERSION, relationNames, uniqueAlias, type BudgetLink, type BudgetSource, type Dataset, type Project } from '../../shared/project'
 import { newId } from './sviz'
 
 const q = (name: string) => `"${name.replace(/"/g, '""')}"`
@@ -168,5 +169,211 @@ export function projectFromPackage(pkg: DashboardPackage, budget: { profileId: s
     maps: pkg.maps,
     stories: [],
     budgetLinks: { [pkg.home]: link }
+  }
+}
+
+/** `base`, or `base 2`, `base 3`… : the first not in `taken` (lower case), which then holds it. */
+function uniqueName(base: string, taken: Set<string>): string {
+  let n = base
+  for (let i = 2; taken.has(n.toLowerCase()); i++) n = `${base} ${i}`
+  taken.add(n.toLowerCase())
+  return n
+}
+
+/** Renames `field` references (any depth: encodings, filters, sorts, hierarchy levels, sets) per `names` (lower case → new). */
+function renameFields<T>(x: T, names: Map<string, string> | undefined): T {
+  if (!names?.size) return x
+  const walk = (v: unknown): unknown =>
+    Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, k === 'field' && typeof w === 'string' ? (names.get(w.toLowerCase()) ?? w) : walk(w)])) : v
+  return walk(x) as T
+}
+
+/**
+ * Adds a package from Simple Budget to a project already open: what it reads joins the project's Simple Budget source
+ * (created if there's none), and everything gets new ids, so adding the same thing twice makes two independent copies.
+ * Without `onto` its dashboards become new pages (`page`: the first one shown); with `onto` (a dashboard of the
+ * project) its charts are placed on that dashboard, in free space. `report`: what may need a look. Nothing is linked
+ * back to Simple Budget: it's a copy.
+ */
+export function mergePackage(p: Project, pkg: DashboardPackage, budget: { profileId: string; profileLabel: string }, onto?: string): { project: Project; page?: string; report: string[] } {
+  const report: string[] = []
+  const taken = relationNames(p)
+  /** Relation names in the package (lower case) → the project's. */
+  const rel = new Map<string, string>()
+  const to = (name: string) => rel.get(name.toLowerCase()) ?? name
+
+  // Simple Budget's tables, under the alias the project reads them by (a new one if it doesn't yet).
+  const existing = p.sources.find(isBudgetSource)
+  if (existing && existing.profileId !== budget.profileId) throw new Error(`This project reads another Simple Budget profile (${existing.profileLabel}).`)
+  const tables = [...(existing?.tables ?? [])]
+  for (const t of pkg.requires.tables) {
+    let alias = tables.find((x) => (x.ref ?? x.alias) === t.name)?.alias
+    if (!alias) {
+      alias = uniqueAlias(t.name, taken)
+      taken.add(alias.toLowerCase())
+      tables.push({ alias, ref: t.name })
+    }
+    rel.set(t.name.toLowerCase(), alias)
+  }
+  const source: BudgetSource = existing
+    ? { ...existing, tables }
+    : { id: newId(), kind: 'simple-budget', name: `Simple Budget (${budget.profileLabel})`, profileId: budget.profileId, profileLabel: budget.profileLabel, tables, refresh: { onOpen: true, watch: false, onFocus: false, everyMin: 0 } }
+
+  // Datasets: a view that only renames one of Simple Budget's tables reads the project's alias; the same SQL under
+  // the same name is reused; a name the project already uses is changed.
+  const datasets: Dataset[] = []
+  for (const d of pkg.datasets) {
+    const view = /^SELECT \* FROM "((?:[^"]|"")+)"$/.exec(d.sql.trim())?.[1].replace(/""/g, '"')
+    if (view && rel.has(view.toLowerCase()) && pkg.requires.tables.some((t) => t.name === view)) {
+      rel.set(d.name.toLowerCase(), to(view))
+      continue
+    }
+    const same = p.datasets.find((x) => x.name.toLowerCase() === d.name.toLowerCase() && x.sql.trim() === d.sql.trim())
+    if (same) {
+      rel.set(d.name.toLowerCase(), same.name)
+      continue
+    }
+    const name = taken.has(d.name.toLowerCase()) ? uniqueAlias(d.name, taken) : d.name
+    taken.add(name.toLowerCase())
+    rel.set(d.name.toLowerCase(), name)
+    datasets.push({ id: newId(), name, sql: d.sql, ...(d.description ? { description: d.description } : {}) })
+  }
+  for (const d of datasets)
+    for (const [from, name] of rel) if (from !== name.toLowerCase() && mentions(d.sql, from)) report.push(`The dataset “${d.name}” reads “${from}”, which this project calls “${name}”. Change its SQL to match.`)
+
+  // Models: one the project has by that name is used as it is.
+  const models = pkg.models
+    .filter((m) => !p.models.some((x) => x.name.toLowerCase() === m.name.toLowerCase()))
+    .map((m) => ({ ...m, id: newId(), tables: m.tables.map((t) => (to(tableSource(t)) === tableSource(t) ? t : { ...t, source: to(tableSource(t)) })) }))
+
+  // Calculated fields: the same one is reused; another with the same name is renamed, and so are its uses.
+  const fieldNames = new Map<string, Map<string, string>>()
+  const calcs: CalcField[] = []
+  for (const c of pkg.calcs) {
+    const dataset = to(c.dataset)
+    const mine = p.calcs.find((x) => x.dataset.toLowerCase() === dataset.toLowerCase() && x.name.toLowerCase() === c.name.toLowerCase())
+    if (mine && mine.formula === c.formula) continue
+    let name = c.name
+    if (mine) {
+      const names = new Set(p.calcs.filter((x) => x.dataset.toLowerCase() === dataset.toLowerCase()).map((x) => x.name.toLowerCase()))
+      name = uniqueName(`${c.name} (Simple Budget)`, names)
+      const m = fieldNames.get(dataset.toLowerCase()) ?? new Map<string, string>()
+      fieldNames.set(dataset.toLowerCase(), m.set(c.name.toLowerCase(), name))
+      report.push(`This project already has a calculated field “${c.name}”; the one from Simple Budget is “${name}”.`)
+    }
+    calcs.push({ ...c, id: newId(), dataset, name })
+  }
+  const renamed = (dataset: string) => fieldNames.get(dataset.toLowerCase())
+  for (const c of calcs) {
+    for (const [from, name] of renamed(c.dataset) ?? []) c.formula = c.formula.replace(new RegExp(`\\[${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]`, 'gi'), `[${name}]`)
+    if (c.set) c.set = renameFields(c.set, renamed(c.dataset))
+  }
+
+  // Charts and dashboards, under new ids and names the project doesn't use yet.
+  const chartIds = new Map(pkg.charts.map((c) => [c.id, newId()]))
+  const chartNames = new Set(p.charts.map((c) => c.name.toLowerCase()))
+  const charts: Chart[] = pkg.charts.map((c) => {
+    const dataset = to(c.dataset)
+    const tip = c.options.tooltipChart
+    return {
+      ...renameFields({ enc: c.enc, filters: c.filters, options: c.options }, renamed(dataset)),
+      ...(tip ? { options: { ...renameFields(c.options, renamed(dataset)), tooltipChart: chartIds.get(tip) ?? tip } } : {}),
+      id: chartIds.get(c.id)!,
+      name: uniqueName(c.name, chartNames),
+      dataset,
+      type: c.type,
+      ...(c.favorite ? { favorite: true } : {}),
+      updatedAt: Date.now()
+    } as Chart
+  })
+  const hierarchies = pkg.hierarchies
+    .map((h) => ({ ...renameFields(h, renamed(to(h.dataset))), id: newId(), dataset: to(h.dataset) }))
+    .filter((h) => !p.hierarchies.some((x) => x.dataset.toLowerCase() === h.dataset.toLowerCase() && x.name.toLowerCase() === h.name.toLowerCase()))
+  const params = pkg.params.filter((x) => !p.params.some((y) => y.name.toLowerCase() === x.name.toLowerCase()))
+  const maps = pkg.maps.filter((x) => !(p.maps ?? []).some((y) => y.id === x.id))
+
+  const dashIds = new Map(pkg.dashboards.map((d) => [d.id, newId()]))
+  const itemIds = new Map(pkg.dashboards.flatMap((d) => d.items.flatMap((i) => [[i.id, newId()] as const, ...(i.group ? [[i.group, newId()] as const] : [])])))
+  const item = (id: string) => (id === '*' ? id : (itemIds.get(id) ?? id))
+  const items = (d: Dashboard): DashItem[] =>
+    d.items.map((i) => ({
+      ...i,
+      id: item(i.id),
+      ...(i.group ? { group: item(i.group) } : {}),
+      ...(i.parent ? { parent: item(i.parent) } : {}),
+      ...(i.chartId ? { chartId: chartIds.get(i.chartId) ?? i.chartId } : {}),
+      ...(i.button?.action === 'navigate' && i.button.target ? { button: { ...i.button, target: dashIds.get(i.button.target) ?? i.button.target } } : {})
+    }))
+
+  const target = onto ? p.dashboards.find((d) => d.id === onto) : undefined
+  let dashboards = p.dashboards
+  let page: string | undefined
+  if (target) {
+    // The charts only, each in free space at its size, as the palette adds one. With no room left, below everything,
+    // the dashboard growing to fit (findSlot would shrink it, then put it over the top left). A tiled dashboard: a new
+    // row at the bottom, then tiled again, as every change to one is.
+    const home = pkg.dashboards.find((d) => d.id === pkg.home) ?? pkg.dashboards[0]
+    let placed = [...target.items]
+    let size = target.size
+    const covers = (r: { x: number; y: number; w: number; h: number }) => placed.some((o) => !o.parent && r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h)
+    for (const i of home ? items(home).filter((x) => x.kind === 'chart' && !x.parent) : []) {
+      const { group: _, ...rest } = i
+      const w = snap(Math.min(i.w, size.w - 32))
+      const h = snap(i.h)
+      let at = target.tiled ? { x: 0, y: size.h, w, h } : findSlot(placed, w, h, size.w, size.h)
+      if (!target.tiled && (at.w < w || at.h < h || covers(at))) {
+        at = { x: 16, y: snap(Math.max(0, ...placed.filter((o) => !o.parent).map((o) => o.y + o.h)) + 16), w, h }
+        size = { ...size, h: Math.max(size.h, at.y + h + 16) }
+      }
+      placed.push({ ...rest, ...at })
+    }
+    if (target.tiled) placed = tileItems(placed, size.w, size.h)
+    dashboards = p.dashboards.map((d) => (d === target ? { ...d, size, items: placed, updatedAt: Date.now() } : d))
+    page = target.id
+    // Only the charts placed, and those shown in their tooltips.
+    const keep = new Set<string>()
+    const use = (id: string | undefined) => {
+      const c = id ? charts.find((x) => x.id === id) : undefined
+      if (!c || keep.has(c.id)) return
+      keep.add(c.id)
+      use(c.options.tooltipChart)
+    }
+    for (const i of placed) if (!target.items.some((x) => x.id === i.id)) use(i.chartId)
+    charts.splice(0, charts.length, ...charts.filter((c) => keep.has(c.id)))
+  } else {
+    const names = new Set(p.dashboards.map((d) => d.name.toLowerCase()))
+    const added = pkg.dashboards.map((d) => ({
+      ...d,
+      id: dashIds.get(d.id)!,
+      name: uniqueName(d.name, names),
+      items: items(d),
+      actions: d.actions.map((a) => ({
+        ...a,
+        id: newId(),
+        source: item(a.source),
+        target: a.kind === 'navigate' ? (dashIds.get(a.target) ?? a.target) : a.kind === 'filter' || a.kind === 'highlight' ? a.target.split(',').map((x) => item(x.trim())).join(',') : a.target
+      })),
+      ...(d.devices ? { devices: Object.fromEntries(Object.entries(d.devices).map(([k, l]) => [k, l && { ...l, pos: Object.fromEntries(Object.entries(l.pos).map(([id, v]) => [item(id), v])) }])) } : {}),
+      updatedAt: Date.now()
+    }))
+    dashboards = [...p.dashboards, ...added]
+    page = dashIds.get(pkg.home) ?? added[0]?.id
+  }
+
+  return {
+    project: {
+      ...p,
+      sources: existing ? p.sources.map((s) => (s === existing ? source : s)) : [...p.sources, source],
+      datasets: [...p.datasets, ...datasets],
+      models: [...p.models, ...models],
+      calcs: [...p.calcs, ...calcs],
+      charts: [...p.charts, ...charts],
+      hierarchies: [...p.hierarchies, ...hierarchies],
+      params: [...p.params, ...params],
+      maps: [...(p.maps ?? []), ...maps],
+      dashboards
+    },
+    page,
+    report: [...new Set(report)]
   }
 }
